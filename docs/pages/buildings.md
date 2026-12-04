@@ -51,8 +51,8 @@ before it. Layers from other steps stay visible but faded and cannot be clicked.
      They appear on both floors.
 3. **Rooms and shelves.**
 
-All dragging and resizing uses interact.js on the server-rendered SVG; each change is saved
-through a controller action.
+Dragging and resizing use one hand-written script on the server-rendered SVG; each change is
+saved through a controller action.
 
 ### Locks
 
