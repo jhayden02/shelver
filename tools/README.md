@@ -41,7 +41,7 @@ uv run reset_admin.py <username>
 
 ### reset_database.py
 
-Deletes the local SQLite database, removing every floor plan and account. The app creates a
+Deletes the local SQLite database, removing every building and account. The app creates a
 fresh, empty database the next time it starts, and `reset_admin.py` creates its first account.
 It will warn you before doing so, as this is irreversible.
 

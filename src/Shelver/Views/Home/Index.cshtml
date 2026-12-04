@@ -1,20 +1,20 @@
 @model int
 @{
     ViewData["Title"] = "Home";
-    int readyFloorPlanCount = Model;
+    int readyBuildingCount = Model;
 }
 
 <div class="page-narrow">
-    @if (readyFloorPlanCount == 0 && User.IsInRole(Roles.Administrator))
+    @if (readyBuildingCount == 0 && User.IsInRole(Roles.Administrator))
     {
-        <p>No floor plans are ready yet. Set one up in <a asp-controller="FloorPlans" asp-action="Index">Floor Plans</a>.</p>
+        <p>No buildings are ready yet. Set one up in <a asp-controller="Buildings" asp-action="Index">Buildings</a>.</p>
     }
-    else if (readyFloorPlanCount == 0)
+    else if (readyBuildingCount == 0)
     {
-        <p>No floor plans are ready yet. An Administrator sets them up.</p>
+        <p>No buildings are ready yet. An Administrator sets them up.</p>
     }
     else
     {
-        <p>Viewing floor plans is coming soon.</p>
+        <p>Viewing buildings is coming soon.</p>
     }
 </div>

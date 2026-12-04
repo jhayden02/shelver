@@ -31,7 +31,7 @@ public class ShelverDbContext : IdentityDbContext<ShelverUser>
     {
     }
 
-    public DbSet<FloorPlan> FloorPlans => Set<FloorPlan>();
+    public DbSet<Building> Buildings => Set<Building>();
     public DbSet<Wall> Walls => Set<Wall>();
     public DbSet<Door> Doors => Set<Door>();
 }

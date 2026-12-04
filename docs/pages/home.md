@@ -7,7 +7,7 @@ and Administrators. Designed for a tablet.
 
 **Status: built.**
 
-`/` shows "No floor plans are ready yet" while no floor plan is Done, with a link to Floor
+`/` shows "No buildings are ready yet" while no building is Done, with a link to Floor
 Plans for Administrators, and a placeholder otherwise.
 
 ## Floor view

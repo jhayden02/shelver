@@ -1,6 +1,6 @@
 /***********************************************************************************************
 *
-*   FloorPlansPageTests.cs
+*   BuildingsPageTests.cs
 *
 *   Copyright (c) 2026 Josh Hayden (@jhayden02)
 *
@@ -29,21 +29,21 @@ using Shelver.Models;
 namespace Shelver.Tests.Integration;
 
 // Each test starts the whole app with its own empty database, so tests never see each
-// other's floor plans.
-public class FloorPlansPageTests
+// other's buildings.
+public class BuildingsPageTests
 {
     [Fact]
-    public async Task GetIndex_NoFloorPlans_ShowsOnlyCreateButton()
+    public async Task GetIndex_NoBuildings_ShowsOnlyCreateButton()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
 
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans");
+        HttpResponseMessage response = await client.GetAsync("/Buildings");
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("floor-plan-empty", body);
-        Assert.Contains("Create floor plan", body);
+        Assert.Contains("building-empty", body);
+        Assert.Contains("Create building", body);
         Assert.DoesNotContain("<table", body);
     }
 
@@ -56,11 +56,11 @@ public class FloorPlansPageTests
         HttpResponseMessage response = await PostCreateAsync(client, "Warehouse", "65.5", "40");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Matches(@"^/FloorPlans/Edit/\d+$", response.Headers.Location?.OriginalString);
+        Assert.Matches(@"^/Buildings/Edit/\d+$", response.Headers.Location?.OriginalString);
     }
 
     [Fact]
-    public async Task PostCreate_ValidForm_SavesFloorPlanInSetupState()
+    public async Task PostCreate_ValidForm_SavesBuildingInSetupState()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
@@ -69,11 +69,11 @@ public class FloorPlansPageTests
 
         using IServiceScope scope = factory.Services.CreateScope();
         ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
-        FloorPlan plan = await database.FloorPlans.SingleAsync();
+        Building plan = await database.Buildings.SingleAsync();
         Assert.Equal("Warehouse", plan.Name);
         Assert.Equal(19964, plan.WidthMm);
         Assert.Equal(12192, plan.HeightMm);
-        Assert.Equal(FloorPlanState.Setup, plan.State);
+        Assert.Equal(BuildingState.Setup, plan.State);
     }
 
     [Fact]
@@ -103,19 +103,19 @@ public class FloorPlansPageTests
     }
 
     [Fact]
-    public async Task GetIndex_AfterCreate_ListsFloorPlan()
+    public async Task GetIndex_AfterCreate_ListsBuilding()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
         await PostCreateAsync(client, "Warehouse", "65.5", "40");
 
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans");
+        HttpResponseMessage response = await client.GetAsync("/Buildings");
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Contains("<table", body);
         Assert.Contains("Warehouse", body);
         Assert.Contains("65.5 &times; 40 ft", body);
-        Assert.DoesNotContain("floor-plan-empty", body);
+        Assert.DoesNotContain("building-empty", body);
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class FloorPlansPageTests
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
 
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans/Edit/999");
+        HttpResponseMessage response = await client.GetAsync("/Buildings/Edit/999");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -133,7 +133,7 @@ public class FloorPlansPageTests
     // client holds the antiforgery cookie, then posts the matching token from the form.
     private static async Task<HttpResponseMessage> PostCreateAsync(HttpClient client, string name, string widthFeet, string heightFeet)
     {
-        string formPage = await client.GetStringAsync("/FloorPlans/Create");
+        string formPage = await client.GetStringAsync("/Buildings/Create");
         string antiforgeryToken = Regex.Match(formPage, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
 
         Dictionary<string, string> fields = new Dictionary<string, string>
@@ -143,6 +143,6 @@ public class FloorPlansPageTests
             ["HeightFeet"] = heightFeet,
             ["__RequestVerificationToken"] = antiforgeryToken
         };
-        return await client.PostAsync("/FloorPlans/Create", new FormUrlEncodedContent(fields));
+        return await client.PostAsync("/Buildings/Create", new FormUrlEncodedContent(fields));
     }
 }

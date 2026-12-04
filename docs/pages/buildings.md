@@ -3,12 +3,12 @@
 Setup for buildings, their floors, rooms, and shelves. Administrators only. Designed for a
 desktop.
 
-The built pages still use the earlier single-floor model under the name Floor Plans
-(`/FloorPlans`). Everything below describes the building model.
+The built pages still use the earlier single-floor model under the name Buildings
+(`/Buildings`). Everything below describes the building model.
 
 ## List
 
-**Status: built as Floor Plans.**
+**Status: built**
 
 - Lists every building with its number of floors, and any flagged problems, and a link
   to edit it.
@@ -17,7 +17,7 @@ The built pages still use the earlier single-floor model under the name Floor Pl
 
 ## Create
 
-**Status: planned.** The built Floor Plans form asks for a name, width, and height.
+**Status: planned.** The built Buildings form asks for a name, width, and height.
 
 - **Name:** required, at most 100 characters.
 - **Number of floors:** fixed after creation.

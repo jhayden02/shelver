@@ -1,6 +1,6 @@
 /***********************************************************************************************
 *
-*   FloorPlansController.cs
+*   BuildingsController.cs
 *
 *   Copyright (c) 2026 Josh Hayden (@jhayden02)
 *
@@ -27,29 +27,29 @@ using Shelver.Models;
 namespace Shelver.Controllers;
 
 [Authorize(Roles = Roles.Administrator)]
-public class FloorPlansController : Controller
+public class BuildingsController : Controller
 {
     private readonly ShelverDbContext _database;
 
-    public FloorPlansController(ShelverDbContext database)
+    public BuildingsController(ShelverDbContext database)
     {
         _database = database;
     }
 
     public async Task<IActionResult> Index()
     {
-        List<FloorPlan> plans = await _database.FloorPlans.OrderBy((FloorPlan plan) => plan.Name).ToListAsync();
+        List<Building> plans = await _database.Buildings.OrderBy((Building plan) => plan.Name).ToListAsync();
         return View(plans);
     }
 
     public IActionResult Create()
     {
-        return View(new CreateFloorPlanViewModel());
+        return View(new CreateBuildingViewModel());
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(CreateFloorPlanViewModel form)
+    public async Task<IActionResult> Create(CreateBuildingViewModel form)
     {
         if (!ModelState.IsValid)
         {
@@ -57,8 +57,8 @@ public class FloorPlansController : Controller
         }
 
         // Validation guarantees the sizes are present, so the null-forgiving reads are safe.
-        FloorPlan plan = new FloorPlan { Name = form.Name.Trim(), WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) };
-        _database.FloorPlans.Add(plan);
+        Building plan = new Building { Name = form.Name.Trim(), WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) };
+        _database.Buildings.Add(plan);
         await _database.SaveChangesAsync();
 
         return RedirectToAction(nameof(Edit), new { id = plan.Id });
@@ -66,7 +66,7 @@ public class FloorPlansController : Controller
 
     public async Task<IActionResult> Edit(int id)
     {
-        FloorPlan? plan = await _database.FloorPlans.FindAsync(id);
+        Building? plan = await _database.Buildings.FindAsync(id);
         if (plan == null)
         {
             return NotFound();

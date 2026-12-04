@@ -12,12 +12,12 @@ namespace Shelver.Migrations
         {
             migrationBuilder.RenameColumn(
                 name: "WidthCm",
-                table: "FloorPlans",
+                table: "Buildings",
                 newName: "WidthMm");
 
             migrationBuilder.RenameColumn(
                 name: "HeightCm",
-                table: "FloorPlans",
+                table: "Buildings",
                 newName: "HeightMm");
 
             migrationBuilder.RenameColumn(
@@ -27,7 +27,7 @@ namespace Shelver.Migrations
 
             // Renaming keeps the stored numbers, so existing centimeter values are scaled to
             // millimeters here. Wall coordinates change units without changing column names.
-            migrationBuilder.Sql("UPDATE FloorPlans SET WidthMm = WidthMm * 10, HeightMm = HeightMm * 10;");
+            migrationBuilder.Sql("UPDATE Buildings SET WidthMm = WidthMm * 10, HeightMm = HeightMm * 10;");
             migrationBuilder.Sql("UPDATE Walls SET StartX = StartX * 10, StartY = StartY * 10, EndX = EndX * 10, EndY = EndY * 10;");
             migrationBuilder.Sql("UPDATE Doors SET OffsetMm = OffsetMm * 10;");
         }
@@ -37,18 +37,18 @@ namespace Shelver.Migrations
         {
             // Values go back to centimeters before the columns are renamed. Integer division
             // drops any sub-centimeter remainder.
-            migrationBuilder.Sql("UPDATE FloorPlans SET WidthMm = WidthMm / 10, HeightMm = HeightMm / 10;");
+            migrationBuilder.Sql("UPDATE Buildings SET WidthMm = WidthMm / 10, HeightMm = HeightMm / 10;");
             migrationBuilder.Sql("UPDATE Walls SET StartX = StartX / 10, StartY = StartY / 10, EndX = EndX / 10, EndY = EndY / 10;");
             migrationBuilder.Sql("UPDATE Doors SET OffsetMm = OffsetMm / 10;");
 
             migrationBuilder.RenameColumn(
                 name: "WidthMm",
-                table: "FloorPlans",
+                table: "Buildings",
                 newName: "WidthCm");
 
             migrationBuilder.RenameColumn(
                 name: "HeightMm",
-                table: "FloorPlans",
+                table: "Buildings",
                 newName: "HeightCm");
 
             migrationBuilder.RenameColumn(

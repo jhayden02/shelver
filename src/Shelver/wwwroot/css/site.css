@@ -179,46 +179,46 @@ body {
   border-color: var(--color-border-subtle) !important;
 }
 
-.floor-plan-title {
+.building-title {
   font-size: 1.5rem;
 }
 
 /* The door openings are painted in the background color to cut gaps into the walls, so both
    colors are defined once here. The empty state shares them so it looks like a blank plan. */
-.floor-plan,
-.floor-plan-empty {
-  --floor-plan-background: var(--color-surface);
-  --floor-plan-line: #333333;
-  background-color: var(--floor-plan-background);
+.building,
+.building-empty {
+  --building-background: var(--color-surface);
+  --building-line: #333333;
+  background-color: var(--building-background);
   border: 1px solid var(--color-border-subtle);
 }
 
-.floor-plan {
+.building {
   display: block;
   width: 100%;
   height: auto;
 }
 
-/* This fills the space a floor plan would take and centers the create button inside it. */
-.floor-plan-empty {
+/* This fills the space a building would take and centers the create button inside it. */
+.building-empty {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 60vh;
 }
 
-.floor-plan .wall {
-  stroke: var(--floor-plan-line);
+.building .wall {
+  stroke: var(--building-line);
   stroke-linecap: square;
 }
 
-.floor-plan .door-opening {
-  fill: var(--floor-plan-background);
+.building .door-opening {
+  fill: var(--building-background);
 }
 
-.floor-plan .door-swing {
+.building .door-swing {
   fill: none;
-  stroke: var(--floor-plan-line);
+  stroke: var(--building-line);
   stroke-width: 20px;
 }
 

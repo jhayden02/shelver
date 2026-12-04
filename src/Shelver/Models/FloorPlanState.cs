@@ -1,6 +1,6 @@
 /***********************************************************************************************
 *
-*   FloorPlanState.cs
+*   BuildingState.cs
 *
 *   Copyright (c) 2026 Josh Hayden (@jhayden02)
 *
@@ -20,9 +20,9 @@
 
 namespace Shelver.Models;
 
-// A floor plan stays in Setup while its walls and doors are being drawn. Done locks the
-// structure and makes the floor plan available on Home.
-public enum FloorPlanState
+// A building stays in Setup while its walls and doors are being drawn. Done locks the
+// structure and makes the building available on Home.
+public enum BuildingState
 {
     Setup,
     Done

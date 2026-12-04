@@ -40,10 +40,10 @@ public class ResetAdminCommandTests
         int exitCode = await RunAsync(factory, Pin, "boss");
         HttpClient client = factory.CreateClient();
         await ShelverWebApplicationFactory.PostPinAsync(client, "boss", Pin);
-        string floorPlansPage = await client.GetStringAsync("/FloorPlans");
+        string buildingsPage = await client.GetStringAsync("/Buildings");
 
         Assert.Equal(ResetAdminCommand.Succeeded, exitCode);
-        Assert.Contains("Create floor plan", floorPlansPage);
+        Assert.Contains("Create building", buildingsPage);
     }
 
     [Fact]

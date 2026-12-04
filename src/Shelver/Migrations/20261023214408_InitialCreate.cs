@@ -11,7 +11,7 @@ namespace Shelver.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "FloorPlans",
+                name: "Buildings",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
@@ -23,7 +23,7 @@ namespace Shelver.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_FloorPlans", x => x.Id);
+                    table.PrimaryKey("PK_Buildings", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -32,7 +32,7 @@ namespace Shelver.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    FloorPlanId = table.Column<int>(type: "INTEGER", nullable: false),
+                    BuildingId = table.Column<int>(type: "INTEGER", nullable: false),
                     StartX = table.Column<int>(type: "INTEGER", nullable: false),
                     StartY = table.Column<int>(type: "INTEGER", nullable: false),
                     EndX = table.Column<int>(type: "INTEGER", nullable: false),
@@ -42,9 +42,9 @@ namespace Shelver.Migrations
                 {
                     table.PrimaryKey("PK_Walls", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_Walls_FloorPlans_FloorPlanId",
-                        column: x => x.FloorPlanId,
-                        principalTable: "FloorPlans",
+                        name: "FK_Walls_Buildings_BuildingId",
+                        column: x => x.BuildingId,
+                        principalTable: "Buildings",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -77,9 +77,9 @@ namespace Shelver.Migrations
                 column: "WallId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Walls_FloorPlanId",
+                name: "IX_Walls_BuildingId",
                 table: "Walls",
-                column: "FloorPlanId");
+                column: "BuildingId");
         }
 
         /// <inheritdoc />
@@ -92,7 +92,7 @@ namespace Shelver.Migrations
                 name: "Walls");
 
             migrationBuilder.DropTable(
-                name: "FloorPlans");
+                name: "Buildings");
         }
     }
 }

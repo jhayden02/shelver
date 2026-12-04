@@ -173,7 +173,7 @@ namespace Shelver.Migrations
                     b.ToTable("Doors");
                 });
 
-            modelBuilder.Entity("Shelver.Models.FloorPlan", b =>
+            modelBuilder.Entity("Shelver.Models.Building", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -194,7 +194,7 @@ namespace Shelver.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FloorPlans");
+                    b.ToTable("Buildings");
                 });
 
             modelBuilder.Entity("Shelver.Models.ShelverUser", b =>
@@ -276,7 +276,7 @@ namespace Shelver.Migrations
                     b.Property<int>("EndY")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("FloorPlanId")
+                    b.Property<int>("BuildingId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("StartX")
@@ -287,7 +287,7 @@ namespace Shelver.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("FloorPlanId");
+                    b.HasIndex("BuildingId");
 
                     b.ToTable("Walls");
                 });
@@ -354,14 +354,14 @@ namespace Shelver.Migrations
 
             modelBuilder.Entity("Shelver.Models.Wall", b =>
                 {
-                    b.HasOne("Shelver.Models.FloorPlan", null)
+                    b.HasOne("Shelver.Models.Building", null)
                         .WithMany("Walls")
-                        .HasForeignKey("FloorPlanId")
+                        .HasForeignKey("BuildingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Shelver.Models.FloorPlan", b =>
+            modelBuilder.Entity("Shelver.Models.Building", b =>
                 {
                     b.Navigation("Walls");
                 });

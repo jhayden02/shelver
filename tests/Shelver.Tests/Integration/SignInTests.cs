@@ -79,9 +79,9 @@ public class SignInTests
         await factory.CreateUserAsync("auditor", Pin, Roles.Auditor);
         HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        HttpResponseMessage response = await ShelverWebApplicationFactory.PostPinAsync(client, "auditor", Pin, "/FloorPlans");
+        HttpResponseMessage response = await ShelverWebApplicationFactory.PostPinAsync(client, "auditor", Pin, "/Buildings");
 
-        Assert.Equal("/FloorPlans", response.Headers.Location?.OriginalString);
+        Assert.Equal("/Buildings", response.Headers.Location?.OriginalString);
     }
 
     [Fact]

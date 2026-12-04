@@ -28,7 +28,7 @@ public class AuthorizationTests
 {
     [Theory]
     [InlineData("/")]
-    [InlineData("/FloorPlans")]
+    [InlineData("/Buildings")]
     public async Task GetPage_SignedOut_RedirectsToSignInWithReturnUrl(string path)
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -55,24 +55,24 @@ public class AuthorizationTests
     }
 
     [Fact]
-    public async Task GetFloorPlans_Auditor_RedirectsToAccessDenied()
+    public async Task GetBuildings_Auditor_RedirectsToAccessDenied()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans");
+        HttpResponseMessage response = await client.GetAsync("/Buildings");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/Account/AccessDenied", response.Headers.Location?.PathAndQuery);
     }
 
     [Fact]
-    public async Task GetFloorPlans_Administrator_ReturnsOk()
+    public async Task GetBuildings_Administrator_ReturnsOk()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans");
+        HttpResponseMessage response = await client.GetAsync("/Buildings");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -80,13 +80,13 @@ public class AuthorizationTests
     [Theory]
     [InlineData(Roles.Auditor, false)]
     [InlineData(Roles.Administrator, true)]
-    public async Task GetHome_Role_ShowsFloorPlansLinkOnlyToAdministrators(string roleName, bool showsLink)
+    public async Task GetHome_Role_ShowsBuildingsLinkOnlyToAdministrators(string roleName, bool showsLink)
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(roleName);
 
         string body = await client.GetStringAsync("/");
 
-        Assert.Equal(showsLink, body.Contains("href=\"/FloorPlans\""));
+        Assert.Equal(showsLink, body.Contains("href=\"/Buildings\""));
     }
 }

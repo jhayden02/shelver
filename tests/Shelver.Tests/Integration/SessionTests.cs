@@ -87,11 +87,11 @@ public class SessionTests
     }
 
     [Fact]
-    public async Task GetFloorPlans_AdministratorDemotedWhileSignedIn_DeniesAccess()
+    public async Task GetBuildings_AdministratorDemotedWhileSignedIn_DeniesAccess()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, NoRedirects);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/FloorPlans")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Buildings")).StatusCode);
 
         using (IServiceScope scope = factory.Services.CreateScope())
         {
@@ -100,7 +100,7 @@ public class SessionTests
             await userManager.RemoveFromRoleAsync(user, Roles.Administrator);
             await userManager.AddToRoleAsync(user, Roles.Auditor);
         }
-        HttpResponseMessage response = await client.GetAsync("/FloorPlans");
+        HttpResponseMessage response = await client.GetAsync("/Buildings");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/Account/AccessDenied", response.Headers.Location?.PathAndQuery);

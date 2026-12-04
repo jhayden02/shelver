@@ -1,5 +1,5 @@
 @using System.Globalization
-@model FloorPlan
+@model Building
 
 @functions {
     // SVG only accepts "." as the decimal separator and "-" as the minus sign, so numbers are
@@ -10,7 +10,7 @@
     }
 }
 
-<svg class="floor-plan" viewBox="0 0 @SvgNumber(Model.WidthMm) @SvgNumber(Model.HeightMm)" role="img" aria-label="@Model.Name">
+<svg class="building" viewBox="0 0 @SvgNumber(Model.WidthMm) @SvgNumber(Model.HeightMm)" role="img" aria-label="@Model.Name">
     @foreach (Wall wall in Model.Walls)
     {
         <line class="wall" x1="@SvgNumber(wall.StartX)" y1="@SvgNumber(wall.StartY)" x2="@SvgNumber(wall.EndX)" y2="@SvgNumber(wall.EndY)" stroke-width="@SvgNumber(Wall.ThicknessMm)" />

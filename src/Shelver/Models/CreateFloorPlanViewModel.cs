@@ -1,6 +1,6 @@
 /***********************************************************************************************
 *
-*   CreateFloorPlanViewModel.cs
+*   CreateBuildingViewModel.cs
 *
 *   Copyright (c) 2026 Josh Hayden (@jhayden02)
 *
@@ -22,10 +22,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Shelver.Models;
 
-// The create form binds to this instead of FloorPlan so a posted form cannot set fields such
+// The create form binds to this instead of Building so a posted form cannot set fields such
 // as Id or State. Sizes are entered in decimal feet and converted to millimeters on save. They
 // are nullable so a blank field reports "required" instead of silently becoming 0.
-public class CreateFloorPlanViewModel
+public class CreateBuildingViewModel
 {
     [Required]
     [StringLength(100)]

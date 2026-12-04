@@ -26,7 +26,7 @@ namespace Shelver.Tests.Integration;
 public class HomePageTests
 {
     [Fact]
-    public async Task GetIndex_NoFloorPlans_ShowsNotReadyMessage()
+    public async Task GetIndex_NoBuildings_ShowsNotReadyMessage()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
@@ -35,6 +35,6 @@ public class HomePageTests
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("No floor plans are ready yet", body);
+        Assert.Contains("No buildings are ready yet", body);
     }
 }

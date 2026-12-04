@@ -24,7 +24,7 @@
 # dependencies = []
 # ///
 
-# This deletes the local SQLite database so every floor plan is removed. The app creates a
+# This deletes the local SQLite database so every building is removed. The app creates a
 # fresh, empty database the next time it starts. Stop the app before running it with
 # "uv run tools/reset_database.py", and pass "--yes" to skip the confirmation prompt.
 
@@ -65,7 +65,7 @@ def main() -> int:
         return 0
 
     if not arguments.yes:
-        answer: str = input(f"Delete {database_path.relative_to(repository_root)} and every floor plan in it? [y/N] ")
+        answer: str = input(f"Delete {database_path.relative_to(repository_root)} and every building in it? [y/N] ")
         if answer.strip().lower() not in ("y", "yes"):
             print("Cancelled.")
             return 1
