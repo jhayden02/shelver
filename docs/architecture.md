@@ -3,9 +3,9 @@
 ## Constraints
 
 - **ASP.NET Core MVC.** shelver is built for an MVC class. Every page is served by an MVC
-  controller and view; interactive behavior is added on top with JavaScript libraries.
-- **Purpose-built JavaScript libraries over hand-written JavaScript.** Custom JavaScript is
-  limited to thin glue between a library and the controllers.
+  controller and view, and every change is posted to a controller action.
+- **Minimal hand-written JavaScript, no JavaScript libraries.** JavaScript is used only where
+  a page cannot work without it, such as dragging in the building editor.
 - **Shopify only.** shelver connects to one Shopify store. See [data.md](data.md).
 - **Locally hosted.** shelver runs on a machine on the same local network as the devices that
   use it, and is not reachable from the internet.
@@ -19,8 +19,7 @@
 | Web framework | ASP.NET Core MVC on .NET 10 | Built |
 | Database | SQLite through EF Core; migrations applied at startup | Built |
 | Accounts | ASP.NET Core Identity with roles | Built |
-| Partial page updates | htmx: controller actions return partial views | Planned |
-| Moving variants between levels | SortableJS with its MultiDrag plugin | Planned |
+| Moving variants between levels | Form posts; no JavaScript | Planned |
 | Building editor | interact.js on the server-rendered SVG | Planned |
 | Tests | xUnit with in-memory integration tests through `WebApplicationFactory` | Built |
 | Tool scripts | Python run through uv | Built |
