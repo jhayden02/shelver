@@ -20,7 +20,7 @@
 | Database | SQLite through EF Core; migrations applied at startup | Built |
 | Accounts | ASP.NET Core Identity with roles | Built |
 | Moving variants between levels | Form posts; no JavaScript | Planned |
-| Building editor | interact.js on the server-rendered SVG | Planned |
+| Building editor | Hand-written pointer-events script on the server-rendered SVG | Planned |
 | Tests | xUnit with in-memory integration tests through `WebApplicationFactory` | Built |
 | Tool scripts | Python run through uv | Built |
 
