@@ -35,9 +35,9 @@ Auditors and Administrators. Designed for a tablet.
 
 While editing:
 
-- **Select:** tap variants to select them. Move and Remove apply to every selected variant.
-- **Move between levels:** **Move here** on a level or the unplaced area moves the selected
-  variants there.
+- **Move between levels:** drag a variant to another level, or to or from the unplaced area.
+  Built with SortableJS; each drop is saved through a controller action.
+- **Select several:** tap variants to select them, then act on all of them at once.
 - **Remove:** removes this shelf from the variants' location fields. A variant on no other
   shelf then appears in the No location list on Home.
 - **Add:** search every variant by title or SKU. Each result shows the shelves it is on, or
