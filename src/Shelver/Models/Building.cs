@@ -20,8 +20,8 @@
 
 namespace Shelver.Models;
 
-// All measurements are whole millimeters from the plan's top-left corner, with y increasing
-// downward to match SVG.
+// All measurements are whole millimeters from the building's top-left corner, with y
+// increasing downward to match SVG.
 public class Building
 {
     public int Id { get; set; }

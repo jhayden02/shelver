@@ -69,11 +69,11 @@ public class BuildingsPageTests
 
         using IServiceScope scope = factory.Services.CreateScope();
         ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
-        Building plan = await database.Buildings.SingleAsync();
-        Assert.Equal("Warehouse", plan.Name);
-        Assert.Equal(19964, plan.WidthMm);
-        Assert.Equal(12192, plan.HeightMm);
-        Assert.Equal(BuildingState.Setup, plan.State);
+        Building building = await database.Buildings.SingleAsync();
+        Assert.Equal("Warehouse", building.Name);
+        Assert.Equal(19964, building.WidthMm);
+        Assert.Equal(12192, building.HeightMm);
+        Assert.Equal(BuildingState.Setup, building.State);
     }
 
     [Fact]

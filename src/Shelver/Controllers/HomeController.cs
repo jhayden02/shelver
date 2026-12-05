@@ -38,7 +38,7 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index()
     {
-        int readyBuildingCount = await _database.Buildings.CountAsync((Building plan) => plan.State == BuildingState.Done);
+        int readyBuildingCount = await _database.Buildings.CountAsync((Building building) => building.State == BuildingState.Done);
         return View(readyBuildingCount);
     }
 

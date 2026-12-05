@@ -38,8 +38,8 @@ public class BuildingsController : Controller
 
     public async Task<IActionResult> Index()
     {
-        List<Building> plans = await _database.Buildings.OrderBy((Building plan) => plan.Name).ToListAsync();
-        return View(plans);
+        List<Building> buildings = await _database.Buildings.OrderBy((Building building) => building.Name).ToListAsync();
+        return View(buildings);
     }
 
     public IActionResult Create()
@@ -57,20 +57,20 @@ public class BuildingsController : Controller
         }
 
         // Validation guarantees the sizes are present, so the null-forgiving reads are safe.
-        Building plan = new Building { Name = form.Name.Trim(), WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) };
-        _database.Buildings.Add(plan);
+        Building building = new Building { Name = form.Name.Trim(), WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) };
+        _database.Buildings.Add(building);
         await _database.SaveChangesAsync();
 
-        return RedirectToAction(nameof(Edit), new { id = plan.Id });
+        return RedirectToAction(nameof(Edit), new { id = building.Id });
     }
 
     public async Task<IActionResult> Edit(int id)
     {
-        Building? plan = await _database.Buildings.FindAsync(id);
-        if (plan == null)
+        Building? building = await _database.Buildings.FindAsync(id);
+        if (building == null)
         {
             return NotFound();
         }
-        return View(plan);
+        return View(building);
     }
 }

@@ -184,7 +184,7 @@ body {
 }
 
 /* The door openings are painted in the background color to cut gaps into the walls, so both
-   colors are defined once here. The empty state shares them so it looks like a blank plan. */
+   colors are defined once here. The empty state shares them so it looks like a blank floor. */
 .building,
 .building-empty {
   --building-background: var(--color-surface);

@@ -24,13 +24,13 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (Building plan in Model)
+            @foreach (Building building in Model)
             {
                 <tr>
-                    <td>@plan.Name</td>
-                    <td>@LengthUnits.MillimetersToFeet(plan.WidthMm).ToString("0.##") &times; @LengthUnits.MillimetersToFeet(plan.HeightMm).ToString("0.##") ft</td>
-                    <td>@plan.State</td>
-                    <td><a asp-action="Edit" asp-route-id="@plan.Id">Edit</a></td>
+                    <td>@building.Name</td>
+                    <td>@LengthUnits.MillimetersToFeet(building.WidthMm).ToString("0.##") &times; @LengthUnits.MillimetersToFeet(building.HeightMm).ToString("0.##") ft</td>
+                    <td>@building.State</td>
+                    <td><a asp-action="Edit" asp-route-id="@building.Id">Edit</a></td>
                 </tr>
             }
         </tbody>
