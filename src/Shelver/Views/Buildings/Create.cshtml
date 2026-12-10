@@ -14,6 +14,12 @@
             <span asp-validation-for="Name" class="text-danger"></span>
         </div>
         <div class="mb-3">
+            <label asp-for="FloorCount" class="form-label"></label>
+            <input asp-for="FloorCount" class="form-control" type="number" step="1" />
+            <div class="form-text">Cannot be changed after the building is created.</div>
+            <span asp-validation-for="FloorCount" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
             <label asp-for="WidthFeet" class="form-label"></label>
             <input asp-for="WidthFeet" class="form-control" type="number" step="any" />
             <span asp-validation-for="WidthFeet" class="text-danger"></span>

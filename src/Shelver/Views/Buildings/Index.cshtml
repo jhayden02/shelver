@@ -18,7 +18,7 @@ else
         <thead>
             <tr>
                 <th>Name</th>
-                <th>Size</th>
+                <th>Floors</th>
                 <th>State</th>
                 <th></th>
             </tr>
@@ -28,7 +28,7 @@ else
             {
                 <tr>
                     <td>@building.Name</td>
-                    <td>@LengthUnits.MillimetersToFeet(building.WidthMm).ToString("0.##") &times; @LengthUnits.MillimetersToFeet(building.HeightMm).ToString("0.##") ft</td>
+                    <td>@building.Floors.Count</td>
                     <td>@building.State</td>
                     <td><a asp-action="Edit" asp-route-id="@building.Id">Edit</a></td>
                 </tr>

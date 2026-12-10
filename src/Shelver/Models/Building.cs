@@ -20,14 +20,12 @@
 
 namespace Shelver.Models;
 
-// All measurements are whole millimeters from the building's top-left corner, with y
+// A building's floors share one coordinate system: whole millimeters from its origin, with y
 // increasing downward to match SVG.
 public class Building
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    public int WidthMm { get; set; }
-    public int HeightMm { get; set; }
     public BuildingState State { get; set; } = BuildingState.Setup;
-    public List<Wall> Walls { get; set; } = new List<Wall>();
+    public List<Floor> Floors { get; set; } = new List<Floor>();
 }

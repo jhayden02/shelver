@@ -145,6 +145,24 @@ namespace Shelver.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Shelver.Models.Building", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("State")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Buildings");
+                });
+
             modelBuilder.Entity("Shelver.Models.Door", b =>
                 {
                     b.Property<int>("Id")
@@ -170,20 +188,25 @@ namespace Shelver.Migrations
                     b.ToTable("Doors");
                 });
 
-            modelBuilder.Entity("Shelver.Models.Building", b =>
+            modelBuilder.Entity("Shelver.Models.Floor", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("BuildingId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("HeightMm")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<int>("State")
+                    b.Property<int>("OffsetXMm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OffsetYMm")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("WidthMm")
@@ -191,7 +214,9 @@ namespace Shelver.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Buildings");
+                    b.HasIndex("BuildingId");
+
+                    b.ToTable("Floors");
                 });
 
             modelBuilder.Entity("Shelver.Models.ShelverUser", b =>
@@ -273,7 +298,7 @@ namespace Shelver.Migrations
                     b.Property<int>("EndY")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("BuildingId")
+                    b.Property<int>("FloorId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("StartX")
@@ -284,7 +309,7 @@ namespace Shelver.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BuildingId");
+                    b.HasIndex("FloorId");
 
                     b.ToTable("Walls");
                 });
@@ -349,16 +374,30 @@ namespace Shelver.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Shelver.Models.Wall", b =>
+            modelBuilder.Entity("Shelver.Models.Floor", b =>
                 {
                     b.HasOne("Shelver.Models.Building", null)
-                        .WithMany("Walls")
+                        .WithMany("Floors")
                         .HasForeignKey("BuildingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Shelver.Models.Wall", b =>
+                {
+                    b.HasOne("Shelver.Models.Floor", null)
+                        .WithMany("Walls")
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shelver.Models.Building", b =>
+                {
+                    b.Navigation("Floors");
+                });
+
+            modelBuilder.Entity("Shelver.Models.Floor", b =>
                 {
                     b.Navigation("Walls");
                 });

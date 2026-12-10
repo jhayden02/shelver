@@ -3,12 +3,9 @@
 Setup for buildings, their floors, rooms, and shelves. Administrators only. Designed for a
 desktop.
 
-The built pages still use the earlier single-floor model under the name Buildings
-(`/Buildings`). Everything below describes the building model.
-
 ## List
 
-**Status: built**
+**Status: built,** except flagged problems.
 
 - Lists every building with its number of floors, and any flagged problems, and a link
   to edit it.
@@ -17,10 +14,10 @@ The built pages still use the earlier single-floor model under the name Building
 
 ## Create
 
-**Status: planned.** The built Buildings form asks for a name, width, and height.
+**Status: built,** except guided setup: a new building opens in the editor on floor 1.
 
 - **Name:** required, at most 100 characters.
-- **Number of floors:** fixed after creation.
+- **Number of floors:** 1–20, fixed after creation.
 - **Floor 1 width and height** in decimal feet, 3–3,000 ft. Other floors start with the same
   size and no offset.
 
@@ -29,17 +26,18 @@ changed later.
 
 ## Floors
 
-**Status: planned.**
+**Status: built.**
 
 - Numbered 1, 2, 3 upward.
 - Each has its own width, height, and offset within the building's shared coordinates, so a
-  point on one floor is directly above the same point on the floor below.
+  point on one floor is directly above the same point on the floor below. Sizes are 3–3,000
+  ft; offsets are 0–3,000 ft right and down.
 - The number of floors never changes. A building created with the wrong count is deleted and
   created again.
 
 ## Editor
 
-**Status: planned.**
+**Status: partly built:** the floor picker and step 1.
 
 Edits one floor at a time, with a floor picker, in three steps. Each step depends on the ones
 before it. Layers from other steps stay visible but faded and cannot be clicked.

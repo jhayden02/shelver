@@ -25,7 +25,7 @@ public class Wall
     public const int ThicknessMm = 150;
 
     public int Id { get; set; }
-    public int BuildingId { get; set; }
+    public int FloorId { get; set; }
     public int StartX { get; set; }
     public int StartY { get; set; }
     public int EndX { get; set; }

@@ -38,7 +38,7 @@ public class BuildingsController : Controller
 
     public async Task<IActionResult> Index()
     {
-        List<Building> buildings = await _database.Buildings.OrderBy((Building building) => building.Name).ToListAsync();
+        List<Building> buildings = await _database.Buildings.Include((Building building) => building.Floors).OrderBy((Building building) => building.Name).ToListAsync();
         return View(buildings);
     }
 
@@ -56,21 +56,71 @@ public class BuildingsController : Controller
             return View(form);
         }
 
-        // Validation guarantees the sizes are present, so the null-forgiving reads are safe.
-        Building building = new Building { Name = form.Name.Trim(), WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) };
+        // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
+        // Every floor starts with floor 1's size and no offset.
+        Building building = new Building { Name = form.Name.Trim() };
+        for (int number = 1; number <= form.FloorCount!.Value; number++)
+        {
+            building.Floors.Add(new Floor { Number = number, WidthMm = LengthUnits.FeetToMillimeters(form.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(form.HeightFeet!.Value) });
+        }
         _database.Buildings.Add(building);
         await _database.SaveChangesAsync();
 
         return RedirectToAction(nameof(Edit), new { id = building.Id });
     }
 
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> Edit(int id, int floor = 1)
     {
-        Building? building = await _database.Buildings.FindAsync(id);
-        if (building == null)
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        if (editor == null)
         {
             return NotFound();
         }
-        return View(building);
+        editor.FloorForm = EditFloorViewModel.FromFloor(editor.Floor);
+        return View(editor);
+    }
+
+    // The form's fields are named FloorForm.WidthFeet and so on because the editor page binds
+    // them through its FloorForm property. The parameter name supplies that same prefix.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditFloor(int id, int floor, EditFloorViewModel floorForm)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        if (editor == null)
+        {
+            return NotFound();
+        }
+        if (!ModelState.IsValid)
+        {
+            editor.FloorForm = floorForm;
+            return View(nameof(Edit), editor);
+        }
+
+        // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
+        editor.Floor.WidthMm = LengthUnits.FeetToMillimeters(floorForm.WidthFeet!.Value);
+        editor.Floor.HeightMm = LengthUnits.FeetToMillimeters(floorForm.HeightFeet!.Value);
+        editor.Floor.OffsetXMm = LengthUnits.FeetToMillimeters(floorForm.OffsetXFeet!.Value);
+        editor.Floor.OffsetYMm = LengthUnits.FeetToMillimeters(floorForm.OffsetYFeet!.Value);
+        await _database.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Edit), new { id, floor });
+    }
+
+    // This returns null when the building or the floor does not exist, which both actions
+    // answer with Not Found.
+    private async Task<BuildingEditorViewModel?> LoadEditorAsync(int id, int floorNumber)
+    {
+        Building? building = await _database.Buildings
+            .Include((Building candidate) => candidate.Floors.OrderBy((Floor floor) => floor.Number))
+            .ThenInclude((Floor floor) => floor.Walls)
+            .ThenInclude((Wall wall) => wall.Doors)
+            .SingleOrDefaultAsync((Building candidate) => candidate.Id == id);
+        Floor? selectedFloor = building?.Floors.SingleOrDefault((Floor floor) => floor.Number == floorNumber);
+        if (building == null || selectedFloor == null)
+        {
+            return null;
+        }
+        return new BuildingEditorViewModel { Building = building, Floor = selectedFloor };
     }
 }
