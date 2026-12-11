@@ -26,6 +26,7 @@ using Microsoft.EntityFrameworkCore;
 using Shelver.Accounts;
 using Shelver.Data;
 using Shelver.Models;
+using Shelver.Store;
 
 // A first argument naming a command runs that command and exits without starting the website.
 // The command's arguments are kept away from the builder, which would read them as settings.
@@ -73,6 +74,18 @@ builder.Services.ConfigureApplicationCookie((CookieAuthenticationOptions options
 });
 
 builder.Services.AddOptions<SignOutLimitsOptions>().Bind(builder.Configuration.GetSection(SignOutLimitsOptions.SectionName)).Validate((SignOutLimitsOptions limits) => limits.IsValid(), "Every sign-out limit must be greater than zero.").ValidateOnStart();
+
+// The Store setting chooses which implementation of IStore every page talks to.
+StoreSettings storeSettings = builder.Configuration.GetSection(StoreSettings.SectionName).Get<StoreSettings>() ?? new StoreSettings();
+switch (storeSettings.Kind)
+{
+    case StoreKind.Local:
+        builder.Services.AddScoped<IStore, LocalStore>();
+        break;
+    default:
+        throw new InvalidOperationException($"The {storeSettings.Kind} store is not built yet.");
+}
+builder.Services.AddScoped<VariantShelfWriter>();
 
 // Times are read through TimeProvider so tests can move the clock forward.
 builder.Services.AddSingleton(TimeProvider.System);

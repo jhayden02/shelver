@@ -17,6 +17,21 @@ namespace Shelver.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
 
+            modelBuilder.Entity("LocalShelfLocalVariant", b =>
+                {
+                    b.Property<int>("ShelvesId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VariantsId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ShelvesId", "VariantsId");
+
+                    b.HasIndex("VariantsId");
+
+                    b.ToTable("LocalShelfLocalVariant");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -312,6 +327,68 @@ namespace Shelver.Migrations
                     b.HasIndex("FloorId");
 
                     b.ToTable("Walls");
+                });
+
+            modelBuilder.Entity("Shelver.Store.LocalShelf", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Room")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LocalShelves");
+                });
+
+            modelBuilder.Entity("Shelver.Store.LocalVariant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProductTitle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TotalQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("VariantTitle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LocalVariants");
+                });
+
+            modelBuilder.Entity("LocalShelfLocalVariant", b =>
+                {
+                    b.HasOne("Shelver.Store.LocalShelf", null)
+                        .WithMany()
+                        .HasForeignKey("ShelvesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shelver.Store.LocalVariant", null)
+                        .WithMany()
+                        .HasForeignKey("VariantsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
