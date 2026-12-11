@@ -19,23 +19,29 @@ data the store owns.
 
 ## Store interface
 
-**Status: planned.**
+**Status: partly built: the interface and the Local implementation.**
 
-shelver supports Shopify only. It talks to the store through one C# interface, so automated
-tests and CI can use a local implementation instead of a live store.
+shelver supports Shopify only. It talks to the store through one C# interface, `IStore`, so
+automated tests and CI can use a local implementation instead of a live store.
 
 The interface can:
 
-- Read products and their variants: title, SKU, image, and total quantity.
-- Read the list of shelves a variant is on, and replace the whole list.
+- Find variants by product title, variant title, or SKU, and read variants by ID: title, SKU,
+  image, total quantity, and the shelves each is on.
+- List the variants on a shelf, and the variants on no shelf.
+- Replace a variant's whole list of shelves.
 - Create the Shelf and location field definitions.
 - Create, update, and delete Shelf entries.
 
-Implementations:
+IDs are Shopify's global IDs, such as `gid://shopify/Metaobject/123`, in both
+implementations.
 
-- **Local:** products stored in shelver's own database. Used by automated tests and CI, and
-  for development without a store connection.
-- **Shopify:** uses the GraphQL Admin API.
+Implementations, chosen by `Store:Kind` in `appsettings.json`:
+
+- **Local:** variants and Shelf entries stored in shelver's own database. Used by automated
+  tests and CI, and for development without a store connection.
+- **Shopify (planned):** uses the GraphQL Admin API. Shopify cannot search variants by a
+  metafield, so finding the variants on no shelf reads every variant.
 
 ## Shelves in Shopify
 
@@ -66,15 +72,15 @@ Rules:
 
 ## Sync rules
 
-**Status: planned.**
+**Status: partly built: reading before writing, and one write at a time.**
 
 - Only shelver writes location fields. Before any write, shelver reads the variant's current
   location field, applies its change to that list, and writes the whole list back.
 - Writes are sent in batches of up to 25 variants, the most Shopify allows in one call.
 - A shelf's contents are changed only by the user [editing](pages/shelf-view.md#editing) it,
   and a building's shelves only while no one is editing them.
-- Writes to the same variant run one at a time. A variant on several shelves can be edited
-  from each of them at once, and every write changes its whole list.
+- Writes run one at a time. A variant on several shelves can be edited from each of them at
+  once, and every write changes its whole list.
 - shelver refreshes products and quantities from the store when a floor or shelf is opened. It
   does not receive push notifications, because a locally hosted install has no public address
   for webhooks.
