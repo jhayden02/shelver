@@ -21,10 +21,13 @@
 namespace Shelver.Store;
 
 // This is every way shelver reads from or writes to the store. IDs are Shopify's global IDs,
-// such as gid://shopify/Metaobject/123, in every implementation. Methods that take a list
-// accept any number of items; an implementation splits them into calls as the store requires.
+// such as gid://shopify/Metaobject/123. Methods that take a list accept any number of items,
+// except SetVariantShelvesAsync.
 public interface IStore
 {
+    // This is the most variants Shopify writes in one call.
+    public const int MaxVariantsPerWrite = 25;
+
     // This creates the Shelf metaobject definition and the variant location field definition
     // if they do not exist yet.
     Task CreateDefinitionsAsync();
@@ -37,8 +40,9 @@ public interface IStore
     Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId);
     Task<List<StoreVariant>> GetVariantsWithNoShelfAsync();
 
-    // This replaces each variant's whole location field. Use VariantShelfWriter instead of
-    // calling this directly, so the current list is read first and writes do not overlap.
+    // This replaces each variant's whole location field, for at most MaxVariantsPerWrite
+    // variants, all or none of them. Use VariantShelfWriter instead of calling this directly,
+    // so the current list is read first and writes do not overlap.
     Task SetVariantShelvesAsync(List<VariantShelves> changes);
 
     // This returns the new entry's ID. The entry's own ID is ignored.

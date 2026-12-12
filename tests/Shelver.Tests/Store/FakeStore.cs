@@ -1,0 +1,137 @@
+/***********************************************************************************************
+*
+*   FakeStore.cs
+*
+*   Copyright (c) 2026 Josh Hayden (@jhayden02)
+*
+*   shelver is free software: you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License v3.0 as published
+*   by the Free Software Foundation.
+*
+*   shelver is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*
+***********************************************************************************************/
+
+using Shelver.Store;
+
+namespace Shelver.Tests.Store;
+
+// This stands in for Shopify in tests, keeping variants and shelves in memory. Each method
+// holds a lock for its whole run, so a write replaces a variant's list completely, as Shopify
+// does.
+public class FakeStore : IStore
+{
+    private readonly object _lock = new object();
+    private readonly List<StoreVariant> _variants = new List<StoreVariant>();
+    private readonly List<ShelfEntry> _shelves = new List<ShelfEntry>();
+    private int _nextId = 1;
+
+    public string AddVariant(string productTitle, string variantTitle = "Default Title", string sku = "")
+    {
+        lock (_lock)
+        {
+            StoreVariant variant = new StoreVariant { Id = $"gid://shopify/ProductVariant/{_nextId++}", ProductTitle = productTitle, VariantTitle = variantTitle, Sku = sku };
+            _variants.Add(variant);
+            return variant.Id;
+        }
+    }
+
+    public Task CreateDefinitionsAsync()
+    {
+        return Task.CompletedTask;
+    }
+
+    public Task<List<StoreVariant>> SearchVariantsAsync(string text)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Where((StoreVariant variant) => $"{variant.ProductTitle} {variant.VariantTitle} {variant.Sku}".Contains(text, StringComparison.OrdinalIgnoreCase)).Select(Copy).ToList());
+        }
+    }
+
+    public Task<List<StoreVariant>> GetVariantsAsync(List<string> variantIds)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Where((StoreVariant variant) => variantIds.Contains(variant.Id)).Select(Copy).ToList());
+        }
+    }
+
+    public Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.ShelfIds.Contains(shelfId)).Select(Copy).ToList());
+        }
+    }
+
+    public Task<List<StoreVariant>> GetVariantsWithNoShelfAsync()
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.ShelfIds.Count == 0).Select(Copy).ToList());
+        }
+    }
+
+    public Task SetVariantShelvesAsync(List<VariantShelves> changes)
+    {
+        lock (_lock)
+        {
+            foreach (VariantShelves change in changes)
+            {
+                _variants.Single((StoreVariant variant) => variant.Id == change.VariantId).ShelfIds = change.ShelfIds.Distinct().ToList();
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<string> CreateShelfAsync(ShelfEntry entry)
+    {
+        lock (_lock)
+        {
+            string id = $"gid://shopify/Metaobject/{_nextId++}";
+            _shelves.Add(new ShelfEntry { Id = id, Room = entry.Room, Position = entry.Position });
+            return Task.FromResult(id);
+        }
+    }
+
+    public Task UpdateShelvesAsync(List<ShelfEntry> entries)
+    {
+        lock (_lock)
+        {
+            foreach (ShelfEntry entry in entries)
+            {
+                ShelfEntry shelf = _shelves.Single((ShelfEntry candidate) => candidate.Id == entry.Id);
+                shelf.Room = entry.Room;
+                shelf.Position = entry.Position;
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    // Shopify removes a deleted entry from every location field, so this does too.
+    public Task DeleteShelfAsync(string shelfId)
+    {
+        lock (_lock)
+        {
+            _shelves.RemoveAll((ShelfEntry shelf) => shelf.Id == shelfId);
+            foreach (StoreVariant variant in _variants)
+            {
+                variant.ShelfIds.Remove(shelfId);
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    // Callers get copies, so changing a returned list cannot change the store without a write.
+    private static StoreVariant Copy(StoreVariant variant)
+    {
+        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, ShelfIds = variant.ShelfIds.ToList() };
+    }
+}

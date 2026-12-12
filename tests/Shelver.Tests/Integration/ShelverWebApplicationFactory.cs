@@ -28,6 +28,8 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Shelver.Data;
 using Shelver.Models;
+using Shelver.Store;
+using Shelver.Tests.Store;
 
 namespace Shelver.Tests.Integration;
 
@@ -39,10 +41,17 @@ public class ShelverWebApplicationFactory : WebApplicationFactory<Program>
 
     public AdjustableTimeProvider Clock { get; } = new AdjustableTimeProvider();
 
+    // Every test app talks to this instead of Shopify, so tests and CI need no store.
+    public FakeStore Store { get; } = new FakeStore();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Shelver", $"Data Source={_databasePath}");
-        builder.ConfigureTestServices((IServiceCollection services) => services.AddSingleton<TimeProvider>(Clock));
+        builder.ConfigureTestServices((IServiceCollection services) =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IStore>(Store);
+        });
     }
 
     // This adds test data through the app's own DbContext and returns once it is saved.

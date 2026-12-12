@@ -21,7 +21,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shelver.Models;
-using Shelver.Store;
 
 namespace Shelver.Data;
 
@@ -36,8 +35,4 @@ public class ShelverDbContext : IdentityDbContext<ShelverUser>
     public DbSet<Floor> Floors => Set<Floor>();
     public DbSet<Wall> Walls => Set<Wall>();
     public DbSet<Door> Doors => Set<Door>();
-
-    // These are used only by LocalStore.
-    public DbSet<LocalVariant> LocalVariants => Set<LocalVariant>();
-    public DbSet<LocalShelf> LocalShelves => Set<LocalShelf>();
 }

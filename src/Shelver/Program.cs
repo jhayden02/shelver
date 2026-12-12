@@ -75,16 +75,11 @@ builder.Services.ConfigureApplicationCookie((CookieAuthenticationOptions options
 
 builder.Services.AddOptions<SignOutLimitsOptions>().Bind(builder.Configuration.GetSection(SignOutLimitsOptions.SectionName)).Validate((SignOutLimitsOptions limits) => limits.IsValid(), "Every sign-out limit must be greater than zero.").ValidateOnStart();
 
-// The Store setting chooses which implementation of IStore every page talks to.
-StoreSettings storeSettings = builder.Configuration.GetSection(StoreSettings.SectionName).Get<StoreSettings>() ?? new StoreSettings();
-switch (storeSettings.Kind)
-{
-    case StoreKind.Local:
-        builder.Services.AddScoped<IStore, LocalStore>();
-        break;
-    default:
-        throw new InvalidOperationException($"The {storeSettings.Kind} store is not built yet.");
-}
+// One client is shared so its access token is reused until it expires. It is created when the
+// store is first used, which is at startup, so missing or invalid settings stop the app there.
+ShopifySettings shopifySettings = builder.Configuration.GetSection(ShopifySettings.SectionName).Get<ShopifySettings>() ?? new ShopifySettings();
+builder.Services.AddSingleton<ShopifyClient>((IServiceProvider services) => new ShopifyClient(shopifySettings, services.GetRequiredService<TimeProvider>()));
+builder.Services.AddScoped<IStore, ShopifyStore>();
 builder.Services.AddScoped<VariantShelfWriter>();
 
 // Times are read through TimeProvider so tests can move the clock forward.
@@ -122,6 +117,13 @@ using (IServiceScope scope = app.Services.CreateScope())
 if (isResetAdminCommand)
 {
     return await ResetAdminCommand.RunAsync(app.Services, args.Skip(1).ToList(), Console.In, Console.Out, Console.Error);
+}
+
+// The store's definitions are created before the first page is served. Commands skip this so
+// they work without a store connection.
+using (IServiceScope scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<IStore>().CreateDefinitionsAsync();
 }
 
 // Configure the HTTP request pipeline.

@@ -1,0 +1,311 @@
+/***********************************************************************************************
+*
+*   ShopifyStore.cs
+*
+*   Copyright (c) 2026 Josh Hayden (@jhayden02)
+*
+*   shelver is free software: you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License v3.0 as published
+*   by the Free Software Foundation.
+*
+*   shelver is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*
+***********************************************************************************************/
+
+using System.Text.Json;
+
+namespace Shelver.Store;
+
+// This implements the store interface with Shopify's GraphQL Admin API. Shelves are entries of
+// the app-owned $app:shelf metaobject type, and a variant's shelves are its $app.location
+// metafield, a list of references to those entries.
+public class ShopifyStore : IStore
+{
+    private const string ShelfType = "$app:shelf";
+    private const string AppNamespace = "$app";
+    private const string LocationKey = "location";
+    private const string LocationType = "list.metaobject_reference";
+
+    // This is the most nodes Shopify returns in one request.
+    private const int PageSize = 250;
+
+    // A variant without its own image shows its product's main image.
+    private const string VariantFields = """
+        fragment VariantFields on ProductVariant {
+            id
+            title
+            sku
+            inventoryQuantity
+            image { url }
+            product { title featuredMedia { preview { image { url } } } }
+            metafield(namespace: "$app", key: "location") { jsonValue }
+        }
+        """;
+
+    private readonly ShopifyClient _client;
+
+    public ShopifyStore(ShopifyClient client)
+    {
+        _client = client;
+    }
+
+    // Each definition is created only if it is missing, so this is safe to run at every start.
+    public async Task CreateDefinitionsAsync()
+    {
+        const string query = """
+            query {
+                metaobjectDefinitionByType(type: "$app:shelf") { id }
+                metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "location") { nodes { id } }
+            }
+            """;
+        JsonElement data = await _client.SendAsync(query, new Dictionary<string, object?>());
+
+        string shelfDefinitionId;
+        if (data.GetProperty("metaobjectDefinitionByType").ValueKind == JsonValueKind.Null)
+        {
+            const string createShelf = """
+                mutation {
+                    metaobjectDefinitionCreate(definition: {
+                        type: "$app:shelf", name: "Shelf", displayNameKey: "name",
+                        access: { admin: MERCHANT_READ },
+                        fieldDefinitions: [
+                            { key: "room", name: "Room", type: "single_line_text_field", required: true },
+                            { key: "position", name: "Position", type: "number_integer", required: true },
+                            { key: "name", name: "Name", type: "single_line_text_field", required: true }
+                        ]
+                    }) { metaobjectDefinition { id } userErrors { message } }
+                }
+                """;
+            JsonElement created = ThrowOnUserErrors((await _client.SendAsync(createShelf, new Dictionary<string, object?>())).GetProperty("metaobjectDefinitionCreate"));
+            shelfDefinitionId = created.GetProperty("metaobjectDefinition").GetProperty("id").GetString()!;
+        }
+        else
+        {
+            shelfDefinitionId = data.GetProperty("metaobjectDefinitionByType").GetProperty("id").GetString()!;
+        }
+
+        if (data.GetProperty("metafieldDefinitions").GetProperty("nodes").GetArrayLength() == 0)
+        {
+            const string createLocation = """
+                mutation($shelfDefinitionId: String!) {
+                    metafieldDefinitionCreate(definition: {
+                        namespace: "$app", key: "location", name: "Location", ownerType: PRODUCTVARIANT,
+                        type: "list.metaobject_reference",
+                        validations: [{ name: "metaobject_definition_id", value: $shelfDefinitionId }],
+                        access: { admin: MERCHANT_READ }
+                    }) { createdDefinition { id } userErrors { message } }
+                }
+                """;
+            JsonElement createdLocation = await _client.SendAsync(createLocation, new Dictionary<string, object?> { ["shelfDefinitionId"] = shelfDefinitionId });
+            ThrowOnUserErrors(createdLocation.GetProperty("metafieldDefinitionCreate"));
+        }
+    }
+
+    // Shopify's search matches whole words and word beginnings across several fields, so it
+    // can find more than the local store's plain text match.
+    public async Task<List<StoreVariant>> SearchVariantsAsync(string text)
+    {
+        const string query = """
+            query($query: String!, $after: String) {
+                productVariants(first: 250, after: $after, query: $query) {
+                    nodes { ...VariantFields }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+            """ + VariantFields;
+        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?> { ["query"] = text }, (JsonElement data) => data.GetProperty("productVariants"));
+        return nodes.Select(ToStoreVariant).ToList();
+    }
+
+    // IDs that no longer exist are left out.
+    public async Task<List<StoreVariant>> GetVariantsAsync(List<string> variantIds)
+    {
+        const string query = """
+            query($ids: [ID!]!) {
+                nodes(ids: $ids) { ...VariantFields }
+            }
+            """ + VariantFields;
+        List<StoreVariant> variants = new List<StoreVariant>();
+        foreach (string[] idsInRequest in variantIds.Chunk(PageSize))
+        {
+            JsonElement data = await _client.SendAsync(query, new Dictionary<string, object?> { ["ids"] = idsInRequest });
+            variants.AddRange(data.GetProperty("nodes").EnumerateArray().Where((JsonElement node) => node.ValueKind != JsonValueKind.Null).Select(ToStoreVariant));
+        }
+        return variants;
+    }
+
+    public async Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId)
+    {
+        const string query = """
+            query($id: ID!, $after: String) {
+                metaobject(id: $id) {
+                    referencedBy(first: 250, after: $after) {
+                        nodes { referencer { ... on ProductVariant { ...VariantFields } } }
+                        pageInfo { hasNextPage endCursor }
+                    }
+                }
+            }
+            """ + VariantFields;
+        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?> { ["id"] = shelfId }, (JsonElement data) => data.GetProperty("metaobject").ValueKind == JsonValueKind.Null ? default : data.GetProperty("metaobject").GetProperty("referencedBy"));
+        return nodes.Select((JsonElement node) => node.GetProperty("referencer")).Where((JsonElement referencer) => referencer.TryGetProperty("id", out JsonElement _)).Select(ToStoreVariant).ToList();
+    }
+
+    // Shopify cannot search variants by a metafield, so this reads every variant.
+    public async Task<List<StoreVariant>> GetVariantsWithNoShelfAsync()
+    {
+        const string query = """
+            query($after: String) {
+                productVariants(first: 250, after: $after) {
+                    nodes { ...VariantFields }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+            """ + VariantFields;
+        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?>(), (JsonElement data) => data.GetProperty("productVariants"));
+        return nodes.Select(ToStoreVariant).Where((StoreVariant variant) => variant.ShelfIds.Count == 0).ToList();
+    }
+
+    public async Task SetVariantShelvesAsync(List<VariantShelves> changes)
+    {
+        if (changes.Count > IStore.MaxVariantsPerWrite)
+        {
+            throw new ArgumentException($"At most {IStore.MaxVariantsPerWrite} variants can be written at once, not {changes.Count}.");
+        }
+        const string mutation = """
+            mutation($metafields: [MetafieldsSetInput!]!) {
+                metafieldsSet(metafields: $metafields) { userErrors { message } }
+            }
+            """;
+        List<Dictionary<string, object?>> metafields = changes.Select((VariantShelves change) => new Dictionary<string, object?>
+        {
+            ["ownerId"] = change.VariantId,
+            ["namespace"] = AppNamespace,
+            ["key"] = LocationKey,
+            ["type"] = LocationType,
+            ["value"] = JsonSerializer.Serialize(change.ShelfIds.Distinct().ToList())
+        }).ToList();
+        JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["metafields"] = metafields });
+        ThrowOnUserErrors(data.GetProperty("metafieldsSet"));
+    }
+
+    public async Task<string> CreateShelfAsync(ShelfEntry entry)
+    {
+        const string mutation = """
+            mutation($metaobject: MetaobjectCreateInput!) {
+                metaobjectCreate(metaobject: $metaobject) { metaobject { id } userErrors { message } }
+            }
+            """;
+        Dictionary<string, object?> metaobject = new Dictionary<string, object?> { ["type"] = ShelfType, ["fields"] = ShelfFields(entry) };
+        JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["metaobject"] = metaobject });
+        return ThrowOnUserErrors(data.GetProperty("metaobjectCreate")).GetProperty("metaobject").GetProperty("id").GetString()!;
+    }
+
+    public async Task UpdateShelvesAsync(List<ShelfEntry> entries)
+    {
+        const string mutation = """
+            mutation($id: ID!, $metaobject: MetaobjectUpdateInput!) {
+                metaobjectUpdate(id: $id, metaobject: $metaobject) { userErrors { message } }
+            }
+            """;
+        foreach (ShelfEntry entry in entries)
+        {
+            Dictionary<string, object?> metaobject = new Dictionary<string, object?> { ["fields"] = ShelfFields(entry) };
+            JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["id"] = entry.Id, ["metaobject"] = metaobject });
+            ThrowOnUserErrors(data.GetProperty("metaobjectUpdate"));
+        }
+    }
+
+    // Shopify removes a deleted entry from every variant's location field itself.
+    public async Task DeleteShelfAsync(string shelfId)
+    {
+        const string mutation = """
+            mutation($id: ID!) {
+                metaobjectDelete(id: $id) { userErrors { message } }
+            }
+            """;
+        JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["id"] = shelfId });
+        ThrowOnUserErrors(data.GetProperty("metaobjectDelete"));
+    }
+
+    // This follows the connection's pages until the last one. The connection selector returns
+    // default when the parent object does not exist, which counts as no results.
+    private async Task<List<JsonElement>> ReadAllPagesAsync(string query, Dictionary<string, object?> variables, Func<JsonElement, JsonElement> connection)
+    {
+        List<JsonElement> nodes = new List<JsonElement>();
+        string? after = null;
+        while (true)
+        {
+            Dictionary<string, object?> pageVariables = new Dictionary<string, object?>(variables) { ["after"] = after };
+            JsonElement page = connection(await _client.SendAsync(query, pageVariables));
+            if (page.ValueKind == JsonValueKind.Undefined)
+            {
+                return nodes;
+            }
+            nodes.AddRange(page.GetProperty("nodes").EnumerateArray());
+            JsonElement pageInfo = page.GetProperty("pageInfo");
+            if (!pageInfo.GetProperty("hasNextPage").GetBoolean())
+            {
+                return nodes;
+            }
+            after = pageInfo.GetProperty("endCursor").GetString();
+        }
+    }
+
+    private static List<Dictionary<string, string>> ShelfFields(ShelfEntry entry)
+    {
+        return new List<Dictionary<string, string>>
+        {
+            new Dictionary<string, string> { ["key"] = "room", ["value"] = entry.Room },
+            new Dictionary<string, string> { ["key"] = "position", ["value"] = entry.Position.ToString() },
+            new Dictionary<string, string> { ["key"] = "name", ["value"] = entry.Name }
+        };
+    }
+
+    private static JsonElement ThrowOnUserErrors(JsonElement payload)
+    {
+        List<string> messages = payload.GetProperty("userErrors").EnumerateArray().Select((JsonElement error) => error.GetProperty("message").GetString()!).ToList();
+        if (messages.Count > 0)
+        {
+            throw new InvalidOperationException($"The store refused the change: {string.Join(" ", messages)}");
+        }
+        return payload;
+    }
+
+    // An empty location field is stored as an empty list, and a variant that was never placed
+    // has no field at all. Both mean the variant is on no shelf.
+    private static StoreVariant ToStoreVariant(JsonElement node)
+    {
+        JsonElement product = node.GetProperty("product");
+        JsonElement location = node.GetProperty("metafield");
+        return new StoreVariant
+        {
+            Id = node.GetProperty("id").GetString()!,
+            ProductTitle = product.GetProperty("title").GetString()!,
+            VariantTitle = node.GetProperty("title").GetString()!,
+            Sku = node.GetProperty("sku").GetString() ?? "",
+            ImageUrl = ReadImageUrl(node.GetProperty("image")) ?? ReadProductImageUrl(product.GetProperty("featuredMedia")),
+            TotalQuantity = node.GetProperty("inventoryQuantity").ValueKind == JsonValueKind.Null ? 0 : node.GetProperty("inventoryQuantity").GetInt32(),
+            ShelfIds = location.ValueKind == JsonValueKind.Null ? new List<string>() : location.GetProperty("jsonValue").EnumerateArray().Select((JsonElement id) => id.GetString()!).ToList()
+        };
+    }
+
+    private static string? ReadImageUrl(JsonElement image)
+    {
+        return image.ValueKind == JsonValueKind.Null ? null : image.GetProperty("url").GetString();
+    }
+
+    private static string? ReadProductImageUrl(JsonElement featuredMedia)
+    {
+        if (featuredMedia.ValueKind == JsonValueKind.Null || featuredMedia.GetProperty("preview").GetProperty("image").ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+        return featuredMedia.GetProperty("preview").GetProperty("image").GetProperty("url").GetString();
+    }
+}

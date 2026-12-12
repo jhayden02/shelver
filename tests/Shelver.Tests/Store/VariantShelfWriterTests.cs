@@ -18,9 +18,7 @@
 *
 ***********************************************************************************************/
 
-using Microsoft.Extensions.DependencyInjection;
 using Shelver.Store;
-using Shelver.Tests.Integration;
 
 namespace Shelver.Tests.Store;
 
@@ -29,67 +27,96 @@ public class VariantShelfWriterTests
     [Fact]
     public async Task ChangeShelves_AddShelf_KeepsExistingShelves()
     {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        string variantId = await LocalStoreTests.AddVariantAsync(factory, "Hammer", "Large", "HM-01");
-        using IServiceScope scope = factory.Services.CreateScope();
-        IStore store = scope.ServiceProvider.GetRequiredService<IStore>();
-        VariantShelfWriter writer = scope.ServiceProvider.GetRequiredService<VariantShelfWriter>();
-        string firstShelfId = await store.CreateShelfAsync(new ShelfEntry { Room = "A", Position = 1 });
-        string secondShelfId = await store.CreateShelfAsync(new ShelfEntry { Room = "A", Position = 2 });
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append(firstShelfId).ToList());
+        FakeStore store = new FakeStore();
+        string variantId = store.AddVariant("Hammer");
+        VariantShelfWriter writer = new VariantShelfWriter(store);
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("first").ToList());
 
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append(secondShelfId).ToList());
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("second").ToList());
 
-        Assert.Equal(new List<string> { firstShelfId, secondShelfId }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).ShelfIds);
+        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).ShelfIds);
     }
 
     [Fact]
     public async Task ChangeShelves_TwoAtOnce_KeepsBothChanges()
     {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        string variantId = await LocalStoreTests.AddVariantAsync(factory, "Hammer", "Large", "HM-01");
-        using IServiceScope firstScope = factory.Services.CreateScope();
-        using IServiceScope secondScope = factory.Services.CreateScope();
-        IStore store = firstScope.ServiceProvider.GetRequiredService<IStore>();
-        string firstShelfId = await store.CreateShelfAsync(new ShelfEntry { Room = "A", Position = 1 });
-        string secondShelfId = await store.CreateShelfAsync(new ShelfEntry { Room = "A", Position = 2 });
-        VariantShelfWriter firstWriter = new VariantShelfWriter(new SlowReadStore(store, TimeSpan.FromMilliseconds(100)));
-        VariantShelfWriter secondWriter = new VariantShelfWriter(new SlowReadStore(secondScope.ServiceProvider.GetRequiredService<IStore>(), TimeSpan.FromMilliseconds(300)));
+        FakeStore store = new FakeStore();
+        string variantId = store.AddVariant("Hammer");
+        VariantShelfWriter firstWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(100) });
+        VariantShelfWriter secondWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(300) });
 
-        await Task.WhenAll(firstWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append(firstShelfId).ToList()), secondWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append(secondShelfId).ToList()));
+        await Task.WhenAll(firstWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("first").ToList()), secondWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("second").ToList()));
 
-        using IServiceScope checkScope = factory.Services.CreateScope();
-        List<StoreVariant> variants = await checkScope.ServiceProvider.GetRequiredService<IStore>().GetVariantsAsync(new List<string> { variantId });
-        Assert.Equal(new List<string> { firstShelfId, secondShelfId }, Assert.Single(variants).ShelfIds);
+        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).ShelfIds);
+    }
+
+    [Fact]
+    public async Task ChangeShelves_SecondGroupFails_ReportsWhichVariantsWereWritten()
+    {
+        FakeStore store = new FakeStore();
+        List<string> variantIds = Enumerable.Range(1, IStore.MaxVariantsPerWrite + 5).Select((int number) => store.AddVariant($"Product {number}")).ToList();
+        VariantShelfWriter writer = new VariantShelfWriter(new ControlledStore(store) { FailingWriteNumber = 2 });
+
+        ShelfChangeResult result = await writer.ChangeShelvesAsync(variantIds, (List<string> shelfIds) => new List<string> { "shelf" });
+
+        Assert.Equal(variantIds.Take(IStore.MaxVariantsPerWrite), result.WrittenVariantIds);
+        Assert.Equal(variantIds.Skip(IStore.MaxVariantsPerWrite), result.NotWrittenVariantIds);
+        Assert.Equal(5, (await store.GetVariantsWithNoShelfAsync()).Count);
+        Assert.NotNull(result.Error);
+    }
+
+    [Fact]
+    public async Task ChangeShelves_VariantNoLongerExists_ReportsItAsNotWritten()
+    {
+        FakeStore store = new FakeStore();
+        string variantId = store.AddVariant("Hammer");
+        VariantShelfWriter writer = new VariantShelfWriter(store);
+
+        ShelfChangeResult result = await writer.ChangeShelvesAsync(new List<string> { variantId, "gid://shopify/ProductVariant/999" }, (List<string> shelfIds) => new List<string> { "shelf" });
+
+        Assert.Equal(new List<string> { variantId }, result.WrittenVariantIds);
+        Assert.Equal(new List<string> { "gid://shopify/ProductVariant/999" }, result.NotWrittenVariantIds);
     }
 }
 
-// The local store finishes each read before returning, so two writes could never overlap in a
-// test. This pauses after every read, giving the other write time to start. Each writer pauses
-// for a different time, so their writes reach the database one after the other.
-public class SlowReadStore : IStore
+// This wraps a store to pause after each read, so two writes can overlap, or to fail one write
+// the way Shopify refuses a change.
+public class ControlledStore : IStore
 {
     private readonly IStore _store;
-    private readonly TimeSpan _delay;
+    private int _writeCount;
 
-    public SlowReadStore(IStore store, TimeSpan delay)
+    public ControlledStore(IStore store)
     {
         _store = store;
-        _delay = delay;
     }
+
+    public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
+
+    // This counts from 1. Zero means no write fails.
+    public int FailingWriteNumber { get; set; }
 
     public async Task<List<StoreVariant>> GetVariantsAsync(List<string> variantIds)
     {
         List<StoreVariant> variants = await _store.GetVariantsAsync(variantIds);
-        await Task.Delay(_delay);
+        await Task.Delay(ReadDelay);
         return variants;
+    }
+
+    public Task SetVariantShelvesAsync(List<VariantShelves> changes)
+    {
+        _writeCount++;
+        if (_writeCount == FailingWriteNumber)
+        {
+            throw new InvalidOperationException("The store refused the change.");
+        }
+        return _store.SetVariantShelvesAsync(changes);
     }
 
     public Task CreateDefinitionsAsync() => _store.CreateDefinitionsAsync();
     public Task<List<StoreVariant>> SearchVariantsAsync(string text) => _store.SearchVariantsAsync(text);
     public Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId) => _store.GetVariantsOnShelfAsync(shelfId);
     public Task<List<StoreVariant>> GetVariantsWithNoShelfAsync() => _store.GetVariantsWithNoShelfAsync();
-    public Task SetVariantShelvesAsync(List<VariantShelves> changes) => _store.SetVariantShelvesAsync(changes);
     public Task<string> CreateShelfAsync(ShelfEntry entry) => _store.CreateShelfAsync(entry);
     public Task UpdateShelvesAsync(List<ShelfEntry> entries) => _store.UpdateShelvesAsync(entries);
     public Task DeleteShelfAsync(string shelfId) => _store.DeleteShelfAsync(shelfId);

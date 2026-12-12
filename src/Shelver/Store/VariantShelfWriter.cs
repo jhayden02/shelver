@@ -34,19 +34,45 @@ public class VariantShelfWriter
         _store = store;
     }
 
-    // The change receives a variant's current shelf IDs and returns its new ones.
-    public async Task ChangeShelvesAsync(List<string> variantIds, Func<List<string>, List<string>> change)
+    // The change receives a variant's current shelf IDs and returns its new ones. Variants are
+    // read and written in groups of the most the store writes at once. Each group is written
+    // completely or not at all, and the first group that fails stops the rest, so the result
+    // says exactly which variants were written. A variant that no longer exists is not written.
+    public async Task<ShelfChangeResult> ChangeShelvesAsync(List<string> variantIds, Func<List<string>, List<string>> change)
     {
+        ShelfChangeResult result = new ShelfChangeResult();
         await WriteLock.WaitAsync();
         try
         {
-            List<StoreVariant> variants = await _store.GetVariantsAsync(variantIds);
-            List<VariantShelves> changes = variants.Select((StoreVariant variant) => new VariantShelves { VariantId = variant.Id, ShelfIds = change(variant.ShelfIds) }).ToList();
-            await _store.SetVariantShelvesAsync(changes);
+            foreach (string[] group in variantIds.Distinct().Chunk(IStore.MaxVariantsPerWrite))
+            {
+                List<StoreVariant> variants = await _store.GetVariantsAsync(group.ToList());
+                List<VariantShelves> changes = variants.Select((StoreVariant variant) => new VariantShelves { VariantId = variant.Id, ShelfIds = change(variant.ShelfIds) }).ToList();
+                await _store.SetVariantShelvesAsync(changes);
+                result.WrittenVariantIds.AddRange(changes.Select((VariantShelves written) => written.VariantId));
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException || exception is TaskCanceledException || exception is InvalidOperationException)
+        {
+            // The error is kept so the page can report it. The variants not yet written are
+            // worked out from the result.
+            result.Error = exception.Message;
         }
         finally
         {
             WriteLock.Release();
         }
+        result.NotWrittenVariantIds.AddRange(variantIds.Distinct().Except(result.WrittenVariantIds));
+        return result;
     }
+}
+
+public class ShelfChangeResult
+{
+    public List<string> WrittenVariantIds { get; set; } = new List<string>();
+
+    // These include variants that failed and variants that no longer exist.
+    public List<string> NotWrittenVariantIds { get; set; } = new List<string>();
+
+    public string? Error { get; set; }
 }

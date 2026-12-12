@@ -20,7 +20,7 @@
 
 namespace Shelver.Store;
 
-// This is one Shelf metaobject entry. Its fields are still being decided.
+// This is one Shelf metaobject entry.
 public class ShelfEntry
 {
     public string Id { get; set; } = "";
