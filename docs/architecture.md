@@ -4,8 +4,10 @@
 
 - **ASP.NET Core MVC.** shelver is built for an MVC class. Every page is served by an MVC
   controller and view, and every change is posted to a controller action.
-- **Minimal hand-written JavaScript, no JavaScript libraries.** JavaScript is used only where
-  a page cannot work without it, such as dragging in the building editor.
+- **Small scope.** shelver is software designed for small organizations that do not scan
+  product barcodes, so it does not attempt to be broad in its functionality or extensibility.
+  Each feature uses whatever is simplest to build, which means avoiding libraries and designs
+  built for scale or extensibility at the cost of complexity.
 - **Shopify only.** shelver connects to one Shopify store. See [data.md](data.md).
 - **Locally hosted.** shelver runs on a machine on the same local network as the devices that
   use it, and is not reachable from the internet.
