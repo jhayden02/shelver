@@ -15,6 +15,12 @@ on:
       - '.gitignore'
       - 'res/**'
 
+# The Shopify tests share one development store, so runs wait for each other instead of
+# changing it at the same time.
+concurrency:
+  group: shopify-development-store
+  cancel-in-progress: false
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -35,3 +41,7 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build --configuration Release
+        env:
+          Store__Shopify__Domain: ${{ secrets.SHOPIFY_DOMAIN }}
+          Store__Shopify__ClientId: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          Store__Shopify__ClientSecret: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
