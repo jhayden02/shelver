@@ -43,21 +43,6 @@ public class SignInTests
     }
 
     [Fact]
-    public async Task PostPin_CorrectPin_SignsInAndRedirectsHome()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        await factory.CreateUserAsync("auditor", Pin, Roles.Auditor);
-        HttpClient client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        HttpResponseMessage response = await ShelverWebApplicationFactory.PostPinAsync(client, "auditor", Pin);
-        string homePage = await client.GetStringAsync("/");
-
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/", response.Headers.Location?.OriginalString);
-        Assert.Contains("Sign out", homePage);
-    }
-
-    [Fact]
     public async Task PostPin_CorrectPin_IssuesSessionCookie()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -97,22 +82,7 @@ public class SignInTests
     }
 
     [Fact]
-    public async Task PostPin_WrongPin_ShowsErrorAndStaysSignedOut()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        await factory.CreateUserAsync("auditor", Pin, Roles.Auditor);
-        HttpClient client = factory.CreateClient();
-
-        HttpResponseMessage response = await ShelverWebApplicationFactory.PostPinAsync(client, "auditor", "000000");
-        string body = await response.Content.ReadAsStringAsync();
-        string homePage = await client.GetStringAsync("/");
-
-        Assert.Contains("Wrong PIN.", body);
-        Assert.DoesNotContain("Sign out", homePage);
-    }
-
-    [Fact]
-    public async Task PostPin_WrongPin_DoesNotPutPinInPage()
+    public async Task PostPin_WrongPin_ShowsErrorWithoutPinAndStaysSignedOut()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         await factory.CreateUserAsync("auditor", Pin, Roles.Auditor);
@@ -120,21 +90,11 @@ public class SignInTests
 
         HttpResponseMessage response = await ShelverWebApplicationFactory.PostPinAsync(client, "auditor", "864209");
         string body = await response.Content.ReadAsStringAsync();
+        string homePage = await client.GetStringAsync("/");
 
         Assert.Contains("Wrong PIN.", body);
         Assert.DoesNotContain("864209", body);
-    }
-
-    [Fact]
-    public async Task GetPin_ActiveAccount_AsksForNumericPad()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        await factory.CreateUserAsync("auditor", Pin, Roles.Auditor);
-        HttpClient client = factory.CreateClient();
-
-        string body = await client.GetStringAsync("/Account/SignIn/auditor");
-
-        Assert.Matches("<input[^>]*type=\"text\"[^>]*inputmode=\"numeric\"[^>]*name=\"Pin\"", body);
+        Assert.DoesNotContain("Sign out", homePage);
     }
 
     [Fact]

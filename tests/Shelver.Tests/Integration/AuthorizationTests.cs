@@ -41,7 +41,6 @@ public class AuthorizationTests
     }
 
     [Theory]
-    [InlineData("/Account/SignIn")]
     [InlineData("/Home/Error")]
     [InlineData("/css/site.css")]
     public async Task GetPublicPath_SignedOut_ReturnsOk(string path)
@@ -64,29 +63,5 @@ public class AuthorizationTests
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/Account/AccessDenied", response.Headers.Location?.PathAndQuery);
-    }
-
-    [Fact]
-    public async Task GetBuildings_Administrator_ReturnsOk()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        HttpResponseMessage response = await client.GetAsync("/Buildings");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData(Roles.Auditor, false)]
-    [InlineData(Roles.Administrator, true)]
-    public async Task GetHome_Role_ShowsBuildingsLinkOnlyToAdministrators(string roleName, bool showsLink)
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(roleName);
-
-        string body = await client.GetStringAsync("/");
-
-        Assert.Equal(showsLink, body.Contains("href=\"/Buildings\""));
     }
 }

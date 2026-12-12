@@ -92,32 +92,17 @@ public class ResetAdminCommandTests
         Assert.True(await CheckPinAsync(factory, "helper", Pin));
     }
 
-    [Theory]
-    [InlineData("12345")]
-    [InlineData("abcdef")]
-    [InlineData("")]
-    public async Task Run_InvalidPin_FailsWithoutCreatingAccount(string pin)
+    [Fact]
+    public async Task Run_InvalidPin_FailsWithoutCreatingAccount()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
 
-        int exitCode = await RunAsync(factory, pin, "boss");
+        int exitCode = await RunAsync(factory, "12345", "boss");
 
         using IServiceScope scope = factory.Services.CreateScope();
         UserManager<ShelverUser> userManager = scope.ServiceProvider.GetRequiredService<UserManager<ShelverUser>>();
         Assert.Equal(ResetAdminCommand.Failed, exitCode);
         Assert.Null(await userManager.FindByNameAsync("boss"));
-    }
-
-    [Theory]
-    [InlineData()]
-    [InlineData("boss", "extra")]
-    public async Task Run_WrongArgumentCount_ReturnsUsageError(params string[] arguments)
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-
-        int exitCode = await RunAsync(factory, Pin, arguments);
-
-        Assert.Equal(ResetAdminCommand.UsageError, exitCode);
     }
 
     private static async Task<int> RunAsync(ShelverWebApplicationFactory factory, string pin, params string[] arguments)

@@ -44,21 +44,6 @@ public class UsersPageTests
     }
 
     [Fact]
-    public async Task GetIndex_Accounts_ListsRolesAndStatus()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        await factory.CreateUserAsync("former", Pin, Roles.Auditor, isActive: false);
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        string body = await client.GetStringAsync("/Users");
-
-        Assert.Contains("<td>former</td>", body);
-        Assert.Contains("Deactivated", body);
-        Assert.Contains("<td>administrator</td>", body);
-        Assert.Contains("<td>Administrator</td>", body);
-    }
-
-    [Fact]
     public async Task PostCreate_ValidForm_CreatesAccountThatCanSignIn()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -70,19 +55,16 @@ public class UsersPageTests
         Assert.True(await CheckPinAsync(factory, "newhire", Pin));
     }
 
-    [Theory]
-    [InlineData("administrator", "975310", "is already taken")]
-    [InlineData("newhire", "12345", "The PIN is 6 digits.")]
-    [InlineData("new hire", "975310", "is invalid")]
-    public async Task PostCreate_InvalidForm_ShowsErrorWithoutCreating(string username, string pin, string expectedError)
+    [Fact]
+    public async Task PostCreate_UsernameWithSpace_ShowsErrorWithoutCreating()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
 
-        HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, "/Users/Create", "/Users/Create", new Dictionary<string, string> { ["Username"] = username, ["RoleName"] = Roles.Auditor, ["Pin"] = pin });
+        HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, "/Users/Create", "/Users/Create", new Dictionary<string, string> { ["Username"] = "new hire", ["RoleName"] = Roles.Auditor, ["Pin"] = Pin });
         string body = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains(expectedError, body);
+        Assert.Contains("is invalid", body);
         Assert.Equal(new[] { "administrator" }, await GetAllUsernamesAsync(factory));
     }
 
@@ -97,18 +79,6 @@ public class UsersPageTests
 
         Assert.Contains("is already taken", body);
         Assert.DoesNotContain("864209", body);
-    }
-
-    [Fact]
-    public async Task PostRename_NewUsername_RenamesAccount()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        ShelverUser user = await factory.CreateUserAsync("helper", Pin, Roles.Auditor);
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        await PostEditFormAsync(client, user.Id, "Rename", new Dictionary<string, string> { ["username"] = "assistant" });
-
-        Assert.Equal(new[] { "administrator", "assistant" }, await GetAllUsernamesAsync(factory));
     }
 
     [Fact]

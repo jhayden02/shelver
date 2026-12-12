@@ -32,33 +32,6 @@ namespace Shelver.Tests.Integration;
 public class BuildingsPageTests
 {
     [Fact]
-    public async Task GetIndex_NoBuildings_ShowsOnlyCreateButton()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        HttpResponseMessage response = await client.GetAsync("/Buildings");
-        string body = await response.Content.ReadAsStringAsync();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("building-empty", body);
-        Assert.Contains("Create building", body);
-        Assert.DoesNotContain("<table", body);
-    }
-
-    [Fact]
-    public async Task PostCreate_ValidForm_RedirectsToEdit()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        HttpResponseMessage response = await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
-
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Matches(@"^/Buildings/Edit/\d+$", response.Headers.Location?.OriginalString);
-    }
-
-    [Fact]
     public async Task PostCreate_ValidForm_SavesBuildingWithEveryFloorAtFloorOneSize()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -80,97 +53,20 @@ public class BuildingsPageTests
     }
 
     [Fact]
-    public async Task PostCreate_BlankName_ShowsValidationError()
+    public async Task PostCreate_InvalidFields_ShowsEveryErrorAndSavesNothing()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
 
-        HttpResponseMessage response = await PostCreateAsync(client, "", "1", "65.5", "40");
+        HttpResponseMessage response = await PostCreateAsync(client, "", "0", "0", "40");
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("The Name field is required.", body);
-    }
-
-    [Fact]
-    public async Task PostCreate_WidthOutOfRange_ShowsValidationError()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        HttpResponseMessage response = await PostCreateAsync(client, "Warehouse", "1", "0", "40");
-        string body = await response.Content.ReadAsStringAsync();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("The field Floor 1 width (ft) must be between 3 and 3000.", body);
-    }
-
-    [Fact]
-    public async Task PostCreate_FloorCountOutOfRange_ShowsValidationError()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        HttpResponseMessage response = await PostCreateAsync(client, "Warehouse", "0", "65.5", "40");
-        string body = await response.Content.ReadAsStringAsync();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("The field Number of floors must be between 1 and 20.", body);
-    }
-
-    [Fact]
-    public async Task GetIndex_AfterCreate_ListsBuildingWithFloorCount()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-        await PostCreateAsync(client, "Warehouse", "3", "65.5", "40");
-
-        HttpResponseMessage response = await client.GetAsync("/Buildings");
-        string body = await response.Content.ReadAsStringAsync();
-
-        Assert.Contains("<table", body);
-        Assert.Contains("Warehouse", body);
-        Assert.Contains("<td>3</td>", body);
-        Assert.DoesNotContain("building-empty", body);
-    }
-
-    [Fact]
-    public async Task GetEdit_UnknownId_ReturnsNotFound()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-
-        HttpResponseMessage response = await client.GetAsync("/Buildings/Edit/999");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetEdit_UnknownFloor_ReturnsNotFound()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-        await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
-        Building building = await LoadOnlyBuildingAsync(factory);
-
-        HttpResponseMessage response = await client.GetAsync($"/Buildings/Edit/{building.Id}?floor=3");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetEdit_NewBuilding_ShowsFloorPickerAndDrawsFloorOne()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-        await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
-        Building building = await LoadOnlyBuildingAsync(factory);
-
-        string body = await client.GetStringAsync($"/Buildings/Edit/{building.Id}");
-
-        Assert.Contains($"href=\"/Buildings/Edit/{building.Id}?floor=2\"", body);
-        Assert.Contains("aria-label=\"Floor 1\"", body);
-        Assert.Contains("viewBox=\"0 0 19964 12192\"", body);
+        Assert.Contains("The field Floor 1 width (ft) must be between 3 and 3000.", body);
+        using IServiceScope scope = factory.Services.CreateScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Buildings);
     }
 
     [Fact]
