@@ -67,27 +67,26 @@ handles PIN hashing.
 - `reset_admin.py`: creates an Administrator, or resets one's PIN. Other accounts are
   untouched. Also used to create the first Administrator.
 - `reset_buildings.py`:
-  1. Deletes the Shelf and Location definitions from the store, which also deletes every
-     Shelf entry and every variant's location value. This step does not open or migrate the
-     database, so a broken migration cannot block it.
+  1. Deletes the Shelf, Location, and Levels definitions from the store, which also deletes
+     every Shelf entry and every variant's location and levels values. This step does not
+     open or migrate the database, so a broken migration cannot block it.
   2. Deletes every building and everything in it, including its shelves, change history, and
      audits. Accounts are untouched.
 - `reset_all.py`: runs `reset_buildings.py`, then deletes every account and creates a new
   Administrator.
 - `save_state.py`: writes one save file holding everything:
   - A copy of shelver's database: accounts, buildings, shelves, history, and audits.
-  - Every Shelf entry: ID, room, position, and name.
-  - Every variant's location references.
+  - Every variant's location and levels values.
 - `load_state.py`: restores a save, overwriting both shelver and the store:
   1. Runs `reset_buildings.py`.
   2. Restores the database copy. The app's normal startup migrations bring it up to date.
-  3. Recreates the definitions and Shelf entries. Shopify gives each entry a new ID, so every
-     shelf ID in shelver's data is rewritten from old to new.
-  4. Writes every variant's location field. Variants deleted since the save are skipped and
-     listed.
+  3. Recreates the definitions, and each shelf's Shelf entry from shelver's data. Shopify
+     gives each entry a new ID, which is stored with its shelf.
+  4. Writes every variant's location and levels fields, with old entry IDs replaced by new
+     ones. Variants deleted since the save are skipped and listed.
 
-  Everything reverts to its state at the save, including accounts deactivated since. Every
-  ID tag must then be replaced; see [Shelf identity](pages/buildings.md#shelf-identity).
+  Everything reverts to its state at the save, including accounts deactivated since. Shelf
+  IDs, and so ID tags, are unchanged.
 
 Saving and loading require the app to be stopped. A save only loads into the store it came
 from. The save file holds PIN hashes and store data, so it must be kept private. Shopify

@@ -96,15 +96,14 @@ saved through a controller action.
 
 **Status: planned.**
 
-- A shelf is a Shelf entry in the store. Its ID is the entry's ID, which never changes while
-  the shelf exists. Its name changes with its room and position.
+- A shelf's ID is assigned by shelver and never changes while the shelf exists, including
+  across a [load](../accounts.md#recovery). Its name changes with its room and position.
+- Each shelf has a Shelf entry in the store. See [data.md](../data.md#shelves-in-shopify).
 - Every shelf is in a room.
 - **ID tag:** applied once to the shelf and never moved. Shows a QR code of the ID and the ID's
   number. Scanning it opens the shelf's [view](shelf-view.md), which says when the shelf has
   been deleted.
-- After a [load](../accounts.md#recovery), every shelf has a new ID, so every ID tag must be
-  replaced. The editor lists every shelf as **tag pending**, with a checkbox ticked by hand
-  once its new tag is applied. Printing tags is left to the organization.
+- Printing tags is left to the organization.
 - **Name label:** shows the shelf's current name. When names shift, labels move between
   shelves.
 
@@ -153,8 +152,9 @@ The goal is predictability: from any shelf, higher numbers are to its right.
 
 - A shelf has a width and depth in decimal feet, and a front along one of its width sides.
 - A shelf rotates in 90-degree steps. Its front is clearly marked wherever the shelf is drawn.
-- A shelf's level count is set when it is created and can be changed later. Lowering it moves
-  variants on removed levels to the unplaced area.
+- A shelf's level count is set when it is created and can be changed later. Levels are
+  numbered from 1 at the bottom. Lowering the count removes the top levels and moves their
+  variants to the unplaced area.
 - Shelves are created in a room.
 - Deleting a shelf deletes its entry and keeps its history. Variants on no other shelf then
   appear in the No location list on [Home](home.md).

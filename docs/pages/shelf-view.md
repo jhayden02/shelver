@@ -7,8 +7,8 @@ Auditors and Administrators. Designed for a tablet.
 
 ## Navigation
 
-- Each shelf has its own address, `/Shelves/{id}`, where `id` is the number in its Shopify ID,
-  so it can be bookmarked or linked, and the browser's back button works.
+- Each shelf has its own address, `/Shelves/{id}`, where `id` is the shelf's ID, so it can be
+  bookmarked or linked, and the browser's back button works.
 - A visible back button always returns to the shelf's floor on [Home](home.md), however the
   shelf was opened. It is disabled while editing.
 
@@ -19,7 +19,7 @@ Auditors and Administrators. Designed for a tablet.
 - Each variant shows its picture, SKU, and quantity.
 - A variant on several shelves shows the store's total quantity and lists its other shelves.
   See [data.md](../data.md#quantities).
-- An **unplaced** area holds variants the store lists on this shelf without a known level.
+- An **unplaced** area holds variants the store lists on this shelf without a level.
   Placing them is optional.
 
 ## Editing

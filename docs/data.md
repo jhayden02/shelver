@@ -8,12 +8,10 @@ data the store owns.
 | Data | Owner |
 |---|---|
 | Products and variants: title, SKU, image, total quantity | Store |
-| Shelves: ID, room, position, name | Store, written only by shelver |
-| Which shelves each variant is on | Store, written only by shelver |
+| Which shelves each variant is on, and on which levels | Store, written only by shelver |
 | Buildings, floors, walls, doors, stairs | shelver |
 | Rooms | shelver |
-| Shelf placement on the floor, width, depth, front, rotation, level count | shelver, keyed by the shelf's ID |
-| Which levels a variant is on within each shelf | shelver |
+| Shelves: ID, room, position, name, placement on the floor, width, depth, front, rotation, level count | shelver; room, position, name, and level count are copied to the shelf's Shelf entry |
 | Change history and audit records | shelver |
 | User accounts | shelver |
 
@@ -63,25 +61,33 @@ development store. CI runs them against the development store in the repository 
 
 ## Shelves in Shopify
 
-**Status: built.**
+**Status: built, except the Shelf entry's Levels field and the levels field.**
 
-At startup, shelver creates two definitions in the store if they are missing:
+At startup, shelver creates three definitions in the store if they are missing:
 
 - **Shelf** metaobject, owned by shelver as an app type (`$app:shelf`) that staff can only
-  read. Shelves are created, changed, and deleted only through shelver. One entry per shelf:
+  read. Shelves are created, changed, and deleted only through shelver. One entry per shelf,
+  holding a copy of shelver's values so staff can read them in the admin and in exports:
 
   | Field | Type | Required |
   |---|---|---|
   | Room | Single line text, the room's name | Yes |
   | Position | Integer | Yes |
   | Name | Single line text, Room followed by Position, for example `A5` | Yes |
+  | Levels | Integer, the shelf's level count | Yes |
 
 - **Location field:** a variant metafield holding a list of references to the Shelf entries
   the variant is on. Owned by shelver in its app namespace, so staff can only read it.
+- **Levels field:** a variant metafield holding JSON that maps a Shelf entry's ID to
+  the variant's levels on that shelf, for example `{"gid://shopify/Metaobject/123": [1, 3]}`.
+  Owned like the location field. Levels are numbered from 1 at the bottom.
 
 Rules:
 
-- A shelf's ID is its entry's Shopify ID.
+- A shelf's ID is shelver's own. Its entry's Shopify ID is stored with it.
+- The location and levels fields are always written together, in one call, so they cannot
+  disagree. A shelf in the location field with no levels means the variant is unplaced on it.
+  Levels for a shelf not in the location field are ignored and dropped at the next write.
 - Creating a shelf creates its entry. Any change to its room or position updates only the
   entry; variants follow the reference. Deleting the shelf deletes the entry.
 - Shopify removes a deleted entry from every location field that references it, so shelver
@@ -93,8 +99,8 @@ Rules:
 **Status: partly built: everything except refreshing when a floor or shelf is opened, and
 loading a save.**
 
-- Only shelver writes location fields. Before any write, shelver reads the variant's current
-  location field, applies its change to that list, and writes the whole list back.
+- Only shelver writes location and levels fields. Before any write, shelver reads the
+  variant's current fields, applies its change, and writes both back whole.
 - Writes are sent in groups of up to 25 variants, the most Shopify allows in one call. Each
   group is written completely or not at all. The first group that fails stops the rest, and
   shelver reports which variants were written and which were not.

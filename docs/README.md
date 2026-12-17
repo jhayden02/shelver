@@ -41,11 +41,13 @@ store does not have and also enforces a certain way of interacting with the inve
 - **Room:** a named area of a floor, enclosed by walls and doors, that groups shelves and has
   one entrance door. Its name, such as `A`, is unique across all buildings. Shelf numbering
   runs from the entrance.
-- **Shelf:** one physical shelving unit in a room, stored in the store as a Shelf entry whose ID
-  is permanent. It has a width, a depth, a front, a number of levels, a position, and a name
-  assigned from its room and number, for example `A1`.
-- **Level:** one tier of a shelf, such as a shelf board, drawer, or top surface. A variant's
-  place within a shelf is one or more levels; arrangement within a level is not tracked.
+- **Shelf:** one physical shelving unit in a room, with a permanent ID assigned by shelver and
+  a copy of its details in the store as a Shelf entry. It has a width, a depth, a front, a
+  number of levels, a position, and a name assigned from its room and number, for example
+  `A1`.
+- **Level:** one tier of a shelf, such as a shelf board, drawer, or top surface, numbered from
+  1 at the bottom. A variant's place within a shelf is one or more levels; arrangement within
+  a level is not tracked.
 - **Product:** an item in the store, with a title and one or more variants.
 - **Variant:** one version of a product, such as a size or color, with its own SKU, quantity,
   and image (the product's image when it has none). Variants are what sit on shelves, and
@@ -54,7 +56,7 @@ store does not have and also enforces a certain way of interacting with the inve
 - **Location field:** the variant metafield listing references to the shelves a variant is
   on. This is not Shopify's own "Location," which means a whole site. See
   [data.md](data.md#shelves-in-shopify).
-- **Unplaced:** a variant the store lists on a shelf without a known level.
+- **Unplaced:** a variant the store lists on a shelf without a level.
 - **No location:** a variant the store lists on no shelf at all.
 - **Edit:** moving, adding, or removing variants on a shelf.
 - **Audit:** a recorded confirmation by one user that a shelf matches shelver at that moment.
