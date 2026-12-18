@@ -34,17 +34,10 @@ store does not have and also enforces a certain way of interacting with the inve
   structure, and shelves. All floors of a building share one coordinate system, so a point on
   one floor is directly above or below the same point on the others; a smaller floor, such as
   a mezzanine, is positioned by an offset within it.
-- **Structure:** a floor's walls, doors, and stairs.
-- **Stairs:** a stairway linking two floors, drawn as a rectangle of any length covering the
-  same area on both. One side is marked **bottom**, where it is entered from the
-  lower floor, and the opposite side **top**, where it is entered from the upper floor.
-- **Room:** a named area of a floor, enclosed by walls and doors, that groups shelves and has
-  one entrance door. Its name, such as `A`, is unique across all buildings. Shelf numbering
-  runs from the entrance.
-- **Shelf:** one physical shelving unit in a room, with a permanent ID assigned by shelver and
+- **Structure:** a floor's walls and doors.
+- **Shelf:** one physical shelving unit on a floor, with a permanent ID assigned by shelver and
   a copy of its details in the store as a Shelf entry. It has a width, a depth, a front, a
-  number of levels, a position, and a name assigned from its room and number, for example
-  `A1`.
+  number of levels, and a name typed by an Administrator, for example `B6`.
 - **Level:** one tier of a shelf, such as a shelf board, drawer, or top surface, numbered from
   1 at the bottom. A variant's place within a shelf is one or more levels; arrangement within
   a level is not tracked.

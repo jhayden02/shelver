@@ -13,7 +13,7 @@ database.
 | Shelf view: move, add, and remove variants | Yes | Yes |
 | Mark shelves audited | Yes | Yes |
 | Buildings: create, delete, edit structure | No | Yes |
-| Rooms and shelves: add, move, delete, change levels | No | Yes |
+| Shelves: add, move, rename, delete, change levels | No | Yes |
 | Users | No | Yes |
 
 Permissions are enforced on the server for each controller. Hiding a navigation link is a

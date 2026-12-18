@@ -5,16 +5,16 @@ and Administrators. Designed for a tablet.
 
 ## Current page
 
-**Status: built.**
+**Status: built,** except that it still waits for a building marked Done.
 
-`/` shows "No buildings are ready yet" while no building is Done, with a link to
+`/` shows "No buildings are ready yet" while there are no buildings, with a link to
 Buildings for Administrators, and a placeholder otherwise.
 
 ## Floor view
 
 **Status: planned.**
 
-- A picker chooses a building and floor. Buildings appear once they have a room.
+- A picker chooses a building and floor. Buildings appear as soon as they are created.
 - The floor is drawn with its shelves. Tapping a shelf opens its [shelf view](shelf-view.md).
 - Shelves can be listed and sorted by last adjusted or last audited, from
   [history](../history.md).

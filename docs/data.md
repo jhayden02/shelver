@@ -9,9 +9,8 @@ data the store owns.
 |---|---|
 | Products and variants: title, SKU, image, total quantity | Store |
 | Which shelves each variant is on, and on which levels | Store, written only by shelver |
-| Buildings, floors, walls, doors, stairs | shelver |
-| Rooms | shelver |
-| Shelves: ID, room, position, name, placement on the floor, width, depth, front, rotation, level count | shelver; room, position, name, and level count are copied to the shelf's Shelf entry |
+| Buildings, floors, walls, doors | shelver |
+| Shelves: ID, name, placement on the floor, width, depth, front, rotation, level count | shelver; name and level count are copied to the shelf's Shelf entry |
 | Change history and audit records | shelver |
 | User accounts | shelver |
 
@@ -61,7 +60,8 @@ development store. CI runs them against the development store in the repository 
 
 ## Shelves in Shopify
 
-**Status: built, except the Shelf entry's Levels field and the levels field.**
+**Status: built, except the Shelf entry's Levels field, the levels field, and removing the
+Shelf entry's Room and Position fields.**
 
 At startup, shelver creates three definitions in the store if they are missing:
 
@@ -71,9 +71,7 @@ At startup, shelver creates three definitions in the store if they are missing:
 
   | Field | Type | Required |
   |---|---|---|
-  | Room | Single line text, the room's name | Yes |
-  | Position | Integer | Yes |
-  | Name | Single line text, Room followed by Position, for example `A5` | Yes |
+  | Name | Single line text, the shelf's name, for example `B6` | Yes |
   | Levels | Integer, the shelf's level count | Yes |
 
 - **Location field:** a variant metafield holding a list of references to the Shelf entries
@@ -88,7 +86,7 @@ Rules:
 - The location and levels fields are always written together, in one call, so they cannot
   disagree. A shelf in the location field with no levels means the variant is unplaced on it.
   Levels for a shelf not in the location field are ignored and dropped at the next write.
-- Creating a shelf creates its entry. Any change to its room or position updates only the
+- Creating a shelf creates its entry. Renaming it or changing its level count updates only the
   entry; variants follow the reference. Deleting the shelf deletes the entry.
 - Shopify removes a deleted entry from every location field that references it, so shelver
   does not. How references behave in the admin and in exports is open in
