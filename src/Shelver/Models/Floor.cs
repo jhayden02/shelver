@@ -36,4 +36,10 @@ public class Floor
     public int OffsetXMm { get; set; }
     public int OffsetYMm { get; set; }
     public List<Wall> Walls { get; set; } = new List<Wall>();
+
+    // Points on the floor's edge count as inside, so a wall can run along it.
+    public bool Contains(int x, int y)
+    {
+        return x >= OffsetXMm && x <= OffsetXMm + WidthMm && y >= OffsetYMm && y <= OffsetYMm + HeightMm;
+    }
 }

@@ -35,4 +35,30 @@ public class Wall
     // This is the direction from the start point to the end point, measured clockwise from
     // the positive x axis because y increases downward.
     public double AngleDegrees => Math.Atan2(EndY - StartY, EndX - StartX) * 180.0 / Math.PI;
+
+    // Walls are only ever horizontal or vertical, so the length is the one coordinate that
+    // differs between the ends.
+    public int LengthMm => Math.Abs(EndX - StartX) + Math.Abs(EndY - StartY);
+
+    // This returns why the wall breaks a rule on the floor, or null when it breaks none.
+    public string? FindProblem(Floor floor)
+    {
+        if (StartX != EndX && StartY != EndY)
+        {
+            return "A wall must be horizontal or vertical.";
+        }
+        if (LengthMm == 0)
+        {
+            return "A wall must have a length.";
+        }
+        if (!floor.Contains(StartX, StartY) || !floor.Contains(EndX, EndY))
+        {
+            return $"A wall must lie within floor {floor.Number}.";
+        }
+        if (Doors.Any((Door door) => door.OffsetMm - Door.WidthMm / 2 < 0 || door.OffsetMm + Door.WidthMm / 2 > LengthMm))
+        {
+            return "Every door must still fit on its wall.";
+        }
+        return null;
+    }
 }

@@ -20,6 +20,7 @@
     <div class="col-md-4">
         <h2 class="h5">Size and floors</h2>
         <form asp-action="EditFloor" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3">
                 <label asp-for="FloorForm.WidthFeet" class="form-label"></label>
                 <input asp-for="FloorForm.WidthFeet" class="form-control" type="number" step="any" />
@@ -42,13 +43,29 @@
             </div>
             <button type="submit" class="btn btn-primary">Save floor @Model.Floor.Number</button>
         </form>
+
+        <h2 class="h5 mt-4">Walls and doors</h2>
+        <p>Drag a wall to move it, or drag the ends of a selected wall to resize it. Press Delete to delete the selected wall.</p>
+        <div class="d-flex gap-2">
+            <form asp-action="AddWall" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
+                <button type="submit" class="btn btn-outline-primary">Add wall</button>
+            </form>
+            @* The editor's script fills in the selected wall and enables the button. *@
+            <form id="delete-wall-form" asp-action="DeleteWall" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
+                <input type="hidden" name="wallId" />
+                <button type="submit" class="btn btn-outline-danger" disabled>Delete wall</button>
+            </form>
+        </div>
+        <p id="editor-message" class="text-danger mt-2" role="alert"></p>
+
         <p class="mt-3"><a asp-action="Index">Back to Buildings</a></p>
     </div>
-    <div class="col-md-8">
+    <div class="col-md-8" id="building-editor" data-move-wall-url="@Url.Action("MoveWall", new { id = Model.Building.Id, floor = Model.Floor.Number })">
         <partial name="_FloorSvg" model="Model.Floor" />
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/building-editor.js" asp-append-version="true"></script>
 }

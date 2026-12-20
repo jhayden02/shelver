@@ -107,6 +107,140 @@ public class BuildingsPageTests
         Assert.Equal(19964, saved.Floors.Single().WidthMm);
     }
 
+    [Fact]
+    public async Task PostEditFloor_WouldLeaveWallOutside_ShowsErrorAndSavesNothing()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        await AddWallAsync(factory, 0, 6000, 15000, 6000);
+
+        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 1, "30", "40", "0", "0");
+        string body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Some walls would be outside floor 1. Move them first.", body);
+        Assert.Equal(19964, (await LoadOnlyBuildingAsync(factory)).Floors.Single().WidthMm);
+    }
+
+    [Fact]
+    public async Task PostAddWall_AddsHorizontalWallAcrossMiddleHalfOfFloor()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+
+        await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{building.Id}?floor=1", $"/Buildings/AddWall/{building.Id}?floor=1", new Dictionary<string, string>());
+
+        Wall wall = Assert.Single(await LoadWallsAsync(factory));
+        Assert.Equal((4991, 6096, 14973, 6096), (wall.StartX, wall.StartY, wall.EndX, wall.EndY));
+    }
+
+    [Fact]
+    public async Task PostMoveWall_VerticalInsideFloor_SavesIt()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000);
+
+        HttpResponseMessage response = await PostMoveWallAsync(client, building.Id, wallId, 3000, 0, 3000, 12192);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Wall wall = Assert.Single(await LoadWallsAsync(factory));
+        Assert.Equal((3000, 0, 3000, 12192), (wall.StartX, wall.StartY, wall.EndX, wall.EndY));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 3000, 3000, "A wall must be horizontal or vertical.")]
+    [InlineData(3000, 3000, 3000, 3000, "A wall must have a length.")]
+    [InlineData(0, 6000, 20000, 6000, "A wall must lie within floor 1.")]
+    [InlineData(0, 6000, 800, 6000, "Every door must still fit on its wall.")]
+    public async Task PostMoveWall_BreaksRule_RefusesWithReasonAndSavesNothing(int startX, int startY, int endX, int endY, string reason)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
+
+        HttpResponseMessage response = await PostMoveWallAsync(client, building.Id, wallId, startX, startY, endX, endY);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(reason, await response.Content.ReadAsStringAsync());
+        Wall wall = Assert.Single(await LoadWallsAsync(factory));
+        Assert.Equal((0, 6000, 15000, 6000), (wall.StartX, wall.StartY, wall.EndX, wall.EndY));
+    }
+
+    [Fact]
+    public async Task PostMoveWall_WallOnAnotherFloor_ReturnsNotFound()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, floorNumber: 2);
+
+        HttpResponseMessage response = await PostMoveWallAsync(client, building.Id, wallId, 0, 3000, 15000, 3000);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostDeleteWall_DeletesWallAndItsDoors()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
+
+        await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{building.Id}?floor=1", $"/Buildings/DeleteWall/{building.Id}?floor=1", new Dictionary<string, string> { ["wallId"] = wallId.ToString() });
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
+        Assert.Empty(database.Walls);
+        Assert.Empty(database.Doors);
+    }
+
+    // This saves a wall straight to the database, with one door when an offset is given.
+    private static async Task<int> AddWallAsync(ShelverWebApplicationFactory factory, int startX, int startY, int endX, int endY, int? doorOffsetMm = null, int floorNumber = 1)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
+        Floor floor = await database.Floors.SingleAsync((Floor candidate) => candidate.Number == floorNumber);
+        Wall wall = new Wall { FloorId = floor.Id, StartX = startX, StartY = startY, EndX = endX, EndY = endY };
+        if (doorOffsetMm != null)
+        {
+            wall.Doors.Add(new Door { OffsetMm = doorOffsetMm.Value });
+        }
+        database.Walls.Add(wall);
+        await database.SaveChangesAsync();
+        return wall.Id;
+    }
+
+    private static async Task<List<Wall>> LoadWallsAsync(ShelverWebApplicationFactory factory)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Walls.ToListAsync();
+    }
+
+    private static async Task<HttpResponseMessage> PostMoveWallAsync(HttpClient client, int buildingId, int wallId, int startX, int startY, int endX, int endY)
+    {
+        Dictionary<string, string> fields = new Dictionary<string, string>
+        {
+            ["wallId"] = wallId.ToString(),
+            ["startX"] = startX.ToString(),
+            ["startY"] = startY.ToString(),
+            ["endX"] = endX.ToString(),
+            ["endY"] = endY.ToString()
+        };
+        return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor=1", $"/Buildings/MoveWall/{buildingId}?floor=1", fields);
+    }
+
     private static async Task<Building> LoadOnlyBuildingAsync(ShelverWebApplicationFactory factory)
     {
         using IServiceScope scope = factory.Services.CreateScope();

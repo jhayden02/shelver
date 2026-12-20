@@ -15,7 +15,7 @@
 <svg class="building" viewBox="@SvgNumber(Model.OffsetXMm) @SvgNumber(Model.OffsetYMm) @SvgNumber(Model.WidthMm) @SvgNumber(Model.HeightMm)" role="img" aria-label="Floor @Model.Number">
     @foreach (Wall wall in Model.Walls)
     {
-        <line class="wall" x1="@SvgNumber(wall.StartX)" y1="@SvgNumber(wall.StartY)" x2="@SvgNumber(wall.EndX)" y2="@SvgNumber(wall.EndY)" stroke-width="@SvgNumber(Wall.ThicknessMm)" />
+        <line class="wall" data-wall-id="@wall.Id" x1="@SvgNumber(wall.StartX)" y1="@SvgNumber(wall.StartY)" x2="@SvgNumber(wall.EndX)" y2="@SvgNumber(wall.EndY)" stroke-width="@SvgNumber(Wall.ThicknessMm)" />
     }
 
     @* Doors are drawn after every wall so that each opening covers the wall beneath it. *@
@@ -33,10 +33,17 @@
             double openLeafY = swingDirection * Door.WidthMm;
             int arcSweepFlag = swingDirection * closingDirection < 0 ? 1 : 0;
 
-            <g transform="translate(@SvgNumber(wall.StartX) @SvgNumber(wall.StartY)) rotate(@SvgNumber(wall.AngleDegrees))">
+            <g class="door" data-wall-id="@wall.Id" transform="translate(@SvgNumber(wall.StartX) @SvgNumber(wall.StartY)) rotate(@SvgNumber(wall.AngleDegrees))">
                 <rect class="door-opening" x="@SvgNumber(openingStartX)" y="@SvgNumber(-Wall.ThicknessMm / 2.0 - 10)" width="@SvgNumber(Door.WidthMm)" height="@SvgNumber(Wall.ThicknessMm + 20)" />
                 <path class="door-swing" d="M @SvgNumber(hingeX) 0 L @SvgNumber(hingeX) @SvgNumber(openLeafY) A @SvgNumber(Door.WidthMm) @SvgNumber(Door.WidthMm) 0 0 @arcSweepFlag @SvgNumber(latchX) 0" />
             </g>
         }
+    }
+
+    @* Each wall has a wider, invisible copy on top of everything, so it is easy to grab. Its
+       width is set in screen pixels by the stylesheet. *@
+    @foreach (Wall wall in Model.Walls)
+    {
+        <line class="wall-grab" data-wall-id="@wall.Id" x1="@SvgNumber(wall.StartX)" y1="@SvgNumber(wall.StartY)" x2="@SvgNumber(wall.EndX)" y2="@SvgNumber(wall.EndY)" />
     }
 </svg>

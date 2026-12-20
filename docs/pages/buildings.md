@@ -36,16 +36,19 @@ Everything here except the number of floors can be changed later.
 
 ## Editor
 
-**Status: partly built:** the floor picker and step 1.
+**Status: partly built:** the floor picker, step 1, and walls.
 
 Edits one floor at a time, with a floor picker, in three steps. Layers from other steps stay
 visible but faded and cannot be clicked.
 
 1. **Size and floors:** each floor's size and offset.
 2. **Walls and doors:**
-   - Walls are horizontal or vertical segments with draggable endpoints and snapping. "Add
-     wall" drops in a segment.
-   - Doors sit on a wall, positioned along it, and are deleted with it.
+   - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
+     floor. Dragging a wall moves it, and dragging a selected wall's end resizes it. Positions
+     snap to a 6-inch grid, or to the floor's edges and other walls' ends. Delete deletes the
+     selected wall.
+   - Doors are single or double. Each sits on a wall, positioned along it, and is deleted
+     with it.
 3. **Shelves.**
 
 Dragging and resizing use one hand-written script on the server-rendered SVG; each change is
@@ -54,6 +57,7 @@ saved through a controller action.
 ### Rules
 
 - Every wall, door, and shelf lies within its floor, so a floor cannot be shrunk past them.
+- A door fits on its wall and does not overlap another door.
 - A shelf cannot overlap a wall.
 
 A change that would break a rule is refused.
