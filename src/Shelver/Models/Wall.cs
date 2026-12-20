@@ -55,9 +55,14 @@ public class Wall
         {
             return $"A wall must lie within floor {floor.Number}.";
         }
-        if (Doors.Any((Door door) => door.OffsetMm - Door.WidthMm / 2 < 0 || door.OffsetMm + Door.WidthMm / 2 > LengthMm))
+        if (Doors.Any((Door door) => door.StartMm < 0 || door.EndMm > LengthMm))
         {
-            return "Every door must still fit on its wall.";
+            return "Every door must fit on its wall.";
+        }
+        // Doors may touch but not overlap.
+        if (Doors.Any((Door door) => Doors.Any((Door other) => other != door && door.StartMm < other.EndMm && other.StartMm < door.EndMm)))
+        {
+            return "Doors on a wall cannot overlap.";
         }
         return null;
     }

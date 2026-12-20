@@ -169,6 +169,9 @@ namespace Shelver.Migrations
                     b.Property<int>("HingeEnd")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("OffsetMm")
                         .HasColumnType("INTEGER");
 

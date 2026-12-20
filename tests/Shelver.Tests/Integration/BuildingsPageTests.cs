@@ -154,7 +154,7 @@ public class BuildingsPageTests
     [InlineData(0, 0, 3000, 3000, "A wall must be horizontal or vertical.")]
     [InlineData(3000, 3000, 3000, 3000, "A wall must have a length.")]
     [InlineData(0, 6000, 20000, 6000, "A wall must lie within floor 1.")]
-    [InlineData(0, 6000, 800, 6000, "Every door must still fit on its wall.")]
+    [InlineData(0, 6000, 800, 6000, "Every door must fit on its wall.")]
     public async Task PostMoveWall_BreaksRule_RefusesWithReasonAndSavesNothing(int startX, int startY, int endX, int endY, string reason)
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -200,6 +200,147 @@ public class BuildingsPageTests
         ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
         Assert.Empty(database.Walls);
         Assert.Empty(database.Doors);
+    }
+
+    [Fact]
+    public async Task PostAddDoor_EmptyWall_AddsSingleDoorAtItsMiddle()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000);
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "AddDoor", new Dictionary<string, string> { ["wallId"] = wallId.ToString() });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Door door = Assert.Single(await LoadDoorsAsync(factory));
+        Assert.Equal((7500, DoorKind.Single), (door.OffsetMm, door.Kind));
+    }
+
+    [Fact]
+    public async Task PostAddDoor_MiddleTaken_RefusesWithReasonAndSavesNothing()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, 7500);
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "AddDoor", new Dictionary<string, string> { ["wallId"] = wallId.ToString() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Doors on a wall cannot overlap.", await response.Content.ReadAsStringAsync());
+        Assert.Single(await LoadDoorsAsync(factory));
+    }
+
+    [Theory]
+    [InlineData(5000, HttpStatusCode.NoContent, "")]
+    [InlineData(1500, HttpStatusCode.BadRequest, "Doors on a wall cannot overlap.")]
+    [InlineData(14800, HttpStatusCode.BadRequest, "Every door must fit on its wall.")]
+    public async Task PostMoveDoor_NewOffset_SavesItOnlyWhenRulesAllow(int offsetMm, HttpStatusCode expectedStatus, string reason)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
+        int movedDoorId = await AddDoorAsync(factory, wallId, 10000);
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "MoveDoor", new Dictionary<string, string> { ["doorId"] = movedDoorId.ToString(), ["offsetMm"] = offsetMm.ToString() });
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.Equal(reason, await response.Content.ReadAsStringAsync());
+        int expectedOffset = expectedStatus == HttpStatusCode.NoContent ? offsetMm : 10000;
+        Assert.Equal(expectedOffset, (await LoadDoorsAsync(factory)).Single((Door door) => door.Id == movedDoorId).OffsetMm);
+    }
+
+    [Fact]
+    public async Task PostChangeDoor_SwingAndHinge_FlipsBoth()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
+        int doorId = (await LoadDoorsAsync(factory)).Single().Id;
+
+        await PostEditorAsync(client, building.Id, "ChangeDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["change"] = "swing" });
+        await PostEditorAsync(client, building.Id, "ChangeDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["change"] = "hinge" });
+
+        Door door = Assert.Single(await LoadDoorsAsync(factory));
+        Assert.Equal((DoorSwingSide.Right, DoorHingeEnd.End), (door.SwingSide, door.HingeEnd));
+    }
+
+    [Theory]
+    [InlineData(5000, HttpStatusCode.NoContent, DoorKind.Double)]
+    [InlineData(2000, HttpStatusCode.BadRequest, DoorKind.Single)]
+    public async Task PostChangeDoor_Kind_MakesDoubleOnlyWhenItFits(int otherDoorOffsetMm, HttpStatusCode expectedStatus, DoorKind expectedKind)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, otherDoorOffsetMm);
+        int doorId = await AddDoorAsync(factory, wallId, 1000);
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "ChangeDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["change"] = "kind" });
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.Equal(expectedKind, (await LoadDoorsAsync(factory)).Single((Door door) => door.Id == doorId).Kind);
+    }
+
+    [Fact]
+    public async Task PostDeleteDoor_DeletesOnlyThatDoor()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        int wallId = await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
+        int deletedDoorId = await AddDoorAsync(factory, wallId, 10000);
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "DeleteDoor", new Dictionary<string, string> { ["doorId"] = deletedDoorId.ToString() });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(1000, Assert.Single(await LoadDoorsAsync(factory)).OffsetMm);
+    }
+
+    [Fact]
+    public async Task PostMoveDoor_DoorOnAnotherFloor_ReturnsNotFound()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+        await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000, floorNumber: 2);
+        int doorId = (await LoadDoorsAsync(factory)).Single().Id;
+
+        HttpResponseMessage response = await PostEditorAsync(client, building.Id, "MoveDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["offsetMm"] = "2000" });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // This posts to one of the editor's actions on floor 1, as the editor's script does.
+    private static async Task<HttpResponseMessage> PostEditorAsync(HttpClient client, int buildingId, string action, Dictionary<string, string> fields)
+    {
+        return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor=1", $"/Buildings/{action}/{buildingId}?floor=1", fields);
+    }
+
+    private static async Task<int> AddDoorAsync(ShelverWebApplicationFactory factory, int wallId, int offsetMm)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
+        Door door = new Door { WallId = wallId, OffsetMm = offsetMm };
+        database.Doors.Add(door);
+        await database.SaveChangesAsync();
+        return door.Id;
+    }
+
+    private static async Task<List<Door>> LoadDoorsAsync(ShelverWebApplicationFactory factory)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Doors.ToListAsync();
     }
 
     // This saves a wall straight to the database, with one door when an offset is given.

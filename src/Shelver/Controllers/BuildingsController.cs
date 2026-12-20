@@ -131,8 +131,7 @@ public class BuildingsController : Controller
         return RedirectToAction(nameof(Edit), new { id, floor });
     }
 
-    // The editor's script calls this when a drag ends. A refusal returns the reason as text, and
-    // the script puts the wall back where it was.
+    // The editor's script calls this when a wall's drag ends.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MoveWall(int id, int floor, int wallId, int startX, int startY, int endX, int endY)
@@ -147,14 +146,7 @@ public class BuildingsController : Controller
         wall.StartY = startY;
         wall.EndX = endX;
         wall.EndY = endY;
-        string? problem = wall.FindProblem(editor.Floor);
-        if (problem != null)
-        {
-            return BadRequest(problem);
-        }
-        await _database.SaveChangesAsync();
-
-        return NoContent();
+        return await SaveIfAllowedAsync(wall, editor.Floor);
     }
 
     // The database deletes the wall's doors with it.
@@ -171,7 +163,96 @@ public class BuildingsController : Controller
         _database.Walls.Remove(wall);
         await _database.SaveChangesAsync();
 
-        return RedirectToAction(nameof(Edit), new { id, floor });
+        return NoContent();
+    }
+
+    // A new door is a single door at the middle of its wall, refused when it does not fit there.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddDoor(int id, int floor, int wallId)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Wall? wall = editor?.Floor.Walls.SingleOrDefault((Wall candidate) => candidate.Id == wallId);
+        if (editor == null || wall == null)
+        {
+            return NotFound();
+        }
+        wall.Doors.Add(new Door { OffsetMm = wall.LengthMm / 2 });
+        return await SaveIfAllowedAsync(wall, editor.Floor);
+    }
+
+    // The editor's script calls this when a door's drag ends.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MoveDoor(int id, int floor, int doorId, int offsetMm)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Wall? wall = editor?.Floor.Walls.SingleOrDefault((Wall candidate) => candidate.Doors.Any((Door door) => door.Id == doorId));
+        if (editor == null || wall == null)
+        {
+            return NotFound();
+        }
+        wall.Doors.Single((Door door) => door.Id == doorId).OffsetMm = offsetMm;
+        return await SaveIfAllowedAsync(wall, editor.Floor);
+    }
+
+    // The change is "swing" to flip the side the door opens toward, "hinge" to move a single
+    // door's hinge to the other edge, or "kind" to switch between single and double.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeDoor(int id, int floor, int doorId, string change)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Wall? wall = editor?.Floor.Walls.SingleOrDefault((Wall candidate) => candidate.Doors.Any((Door door) => door.Id == doorId));
+        if (editor == null || wall == null)
+        {
+            return NotFound();
+        }
+        Door changed = wall.Doors.Single((Door door) => door.Id == doorId);
+        switch (change)
+        {
+            case "swing":
+                changed.SwingSide = changed.SwingSide == DoorSwingSide.Left ? DoorSwingSide.Right : DoorSwingSide.Left;
+                break;
+            case "hinge":
+                changed.HingeEnd = changed.HingeEnd == DoorHingeEnd.Start ? DoorHingeEnd.End : DoorHingeEnd.Start;
+                break;
+            case "kind":
+                changed.Kind = changed.Kind == DoorKind.Single ? DoorKind.Double : DoorKind.Single;
+                break;
+            default:
+                return BadRequest($"\"{change}\" is not a door change.");
+        }
+        return await SaveIfAllowedAsync(wall, editor.Floor);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteDoor(int id, int floor, int doorId)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Door? door = editor?.Floor.Walls.SelectMany((Wall wall) => wall.Doors).SingleOrDefault((Door candidate) => candidate.Id == doorId);
+        if (editor == null || door == null)
+        {
+            return NotFound();
+        }
+        _database.Doors.Remove(door);
+        await _database.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    // The editor's script shows a refusal's reason and puts things back as they were. Nothing
+    // is saved unless the wall and its doors break no rule.
+    private async Task<IActionResult> SaveIfAllowedAsync(Wall wall, Floor floor)
+    {
+        string? problem = wall.FindProblem(floor);
+        if (problem != null)
+        {
+            return BadRequest(problem);
+        }
+        await _database.SaveChangesAsync();
+        return NoContent();
     }
 
     // This returns null when the building or the floor does not exist, which every action

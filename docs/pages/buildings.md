@@ -34,7 +34,7 @@ Everything here except the number of floors can be changed later.
 
 ## Editor
 
-**Status: partly built:** the floor picker, step 1, and walls.
+**Status: partly built:** the floor picker and steps 1 and 2.
 
 Edits one floor at a time, with a floor picker, in three steps. Layers from other steps stay
 visible but faded and cannot be clicked.
@@ -44,9 +44,10 @@ visible but faded and cannot be clicked.
    - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
      floor. Dragging a wall moves it, and dragging a selected wall's end resizes it. Positions
      snap to a 6-inch grid, or to the floor's edges and other walls' ends. Delete deletes the
-     selected wall.
-   - Doors are single or double. Each sits on a wall, positioned along it, and is deleted
-     with it.
+     selected wall or door.
+   - Doors are single or double. Each sits on a wall and is deleted with it. A selected
+     wall's "Add door" places a single door at its middle. Dragging a door slides it along
+     its wall. A selected door's swing side, hinge end, and kind can be flipped.
 3. **Shelves.**
 
 Dragging and resizing use one hand-written script on the server-rendered SVG; each change is

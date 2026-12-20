@@ -22,7 +22,8 @@ namespace Shelver.Models;
 
 public class Door
 {
-    public const int WidthMm = 900;
+    // This is the width of one leaf. A single door is one leaf wide and a double door two.
+    public const int LeafWidthMm = 900;
 
     public int Id { get; set; }
     public int WallId { get; set; }
@@ -31,5 +32,15 @@ public class Door
     public int OffsetMm { get; set; }
 
     public DoorSwingSide SwingSide { get; set; }
+
+    // A double door is hinged at both ends, so this applies only to a single door.
     public DoorHingeEnd HingeEnd { get; set; }
+
+    public DoorKind Kind { get; set; }
+
+    public int WidthMm => Kind == DoorKind.Double ? 2 * LeafWidthMm : LeafWidthMm;
+
+    // These are the distances along the wall from its start point to the opening's two edges.
+    public int StartMm => OffsetMm - WidthMm / 2;
+    public int EndMm => OffsetMm + WidthMm / 2;
 }

@@ -239,6 +239,17 @@ body {
   cursor: crosshair;
 }
 
+/* The grab area is invisible but still catches the pointer anywhere over the door. */
+.building .door-grab {
+  fill: transparent;
+  pointer-events: all;
+  cursor: move;
+}
+
+.building .door.selected .door-swing {
+  stroke: var(--color-link);
+}
+
 .building .door-opening {
   fill: var(--building-background);
 }

@@ -1,10 +1,12 @@
-// This makes the walls in the building editor draggable. Every position is in the floor's own
-// coordinates, in whole millimeters, the same units as the floor's SVG view box. Each
-// drag is saved when it ends; if the server refuses it, the wall goes back where it was.
+// This makes the walls and doors in the building editor interactive. Every position is in the
+// floor's own coordinates, in whole millimeters, the same units as the floor's SVG view box.
+// Drags are saved when they end; if the server refuses one, what moved goes back where it was.
+// Other changes reload the page, which keeps the same wall or door selected.
 (function () {
     "use strict";
 
     const svgNamespace = "http://www.w3.org/2000/svg";
+    const selectionKey = "building-editor-selection";
 
     // Positions snap to a 6-inch grid, or to another wall's end or the floor's edge when one is
     // within this many screen pixels.
@@ -15,11 +17,11 @@
     if (editor === null) {
         return;
     }
+    const urls = editor.dataset;
     const svg = editor.querySelector("svg.building");
-    const moveWallUrl = editor.dataset.moveWallUrl;
     const message = document.getElementById("editor-message");
-    const deleteForm = document.getElementById("delete-wall-form");
-    const deleteButton = deleteForm.querySelector("button");
+    const wallActions = document.getElementById("wall-actions");
+    const doorActions = document.getElementById("door-actions");
     const token = document.querySelector("input[name='__RequestVerificationToken']").value;
     const floorBox = svg.viewBox.baseVal;
 
@@ -27,7 +29,8 @@
     const handles = document.createElementNS(svgNamespace, "g");
     svg.appendChild(handles);
 
-    let selectedWallId = null;
+    // The selection is null, or a wall or door: { type: "wall" or "door", id }.
+    let selection = null;
     let drag = null;
 
     function readWall(wallId) {
@@ -38,6 +41,10 @@
             endX: Number(line.getAttribute("x2")),
             endY: Number(line.getAttribute("y2"))
         };
+    }
+
+    function findDoor(doorId) {
+        return svg.querySelector(`.door[data-door-id='${doorId}']`);
     }
 
     // This redraws the wall, its grab line, and its doors, which are drawn from the wall's
@@ -53,9 +60,14 @@
         for (const door of svg.querySelectorAll(`.door[data-wall-id='${wallId}']`)) {
             door.setAttribute("transform", `translate(${wall.startX} ${wall.startY}) rotate(${angle})`);
         }
-        if (wallId === selectedWallId) {
+        if (selection !== null && selection.type === "wall" && selection.id === wallId) {
             drawHandles(wall);
         }
+    }
+
+    function writeDoorOffset(door, offset) {
+        door.dataset.offset = offset;
+        door.querySelector(".door-body").setAttribute("transform", `translate(${offset} 0)`);
     }
 
     function drawHandles(wall) {
@@ -73,17 +85,25 @@
         }
     }
 
-    function select(wallId) {
-        selectedWallId = wallId;
+    function select(type, id) {
+        selection = type === null ? null : { type: type, id: id };
         for (const line of svg.querySelectorAll(".wall")) {
-            line.classList.toggle("selected", line.dataset.wallId === wallId);
+            line.classList.toggle("selected", type === "wall" && line.dataset.wallId === id);
         }
-        deleteForm.elements.wallId.value = wallId ?? "";
-        deleteButton.disabled = wallId === null;
-        if (wallId === null) {
-            handles.replaceChildren();
-        } else {
-            drawHandles(readWall(wallId));
+        for (const door of svg.querySelectorAll(".door")) {
+            door.classList.toggle("selected", type === "door" && door.dataset.doorId === id);
+        }
+        wallActions.hidden = type !== "wall";
+        doorActions.hidden = type !== "door";
+        handles.replaceChildren();
+        if (type === "wall") {
+            drawHandles(readWall(id));
+        }
+        if (type === "door") {
+            // A double door is hinged at both edges, so only a single door's hinge can move.
+            const isDouble = findDoor(id).dataset.kind === "Double";
+            doorActions.querySelector("[data-action='hinge']").disabled = isDouble;
+            doorActions.querySelector("[data-action='kind']").textContent = isDouble ? "Make single" : "Make double";
         }
     }
 
@@ -161,38 +181,90 @@
         return end === "start" ? { startX: x, startY: y, endX: fixedX, endY: fixedY } : { startX: fixedX, startY: fixedY, endX: x, endY: y };
     }
 
-    async function saveWall(wallId, wall, original) {
+    function wallLength(wall) {
+        return Math.abs(wall.endX - wall.startX) + Math.abs(wall.endY - wall.startY);
+    }
+
+    // This is how far along its wall, from the wall's start, a point lies.
+    function distanceAlongWall(wall, point) {
+        return ((point.x - wall.startX) * (wall.endX - wall.startX) + (point.y - wall.startY) * (wall.endY - wall.startY)) / wallLength(wall);
+    }
+
+    // A dragged door slides along its wall, snapping to the grid measured from the wall's start,
+    // and stays on the wall.
+    function slideDoor(doorDrag, point) {
+        const halfWidth = doorDrag.width / 2;
+        return clamp(snapToGrid(distanceAlongWall(doorDrag.wall, point) - doorDrag.grabOffset), halfWidth, wallLength(doorDrag.wall) - halfWidth);
+    }
+
+    // This sends a change and returns true when it was saved. A refusal's reason, or a failure,
+    // is shown beside the floor.
+    async function send(url, fields) {
         const form = new FormData();
         form.append("__RequestVerificationToken", token);
-        form.append("wallId", wallId);
-        form.append("startX", wall.startX);
-        form.append("startY", wall.startY);
-        form.append("endX", wall.endX);
-        form.append("endY", wall.endY);
+        for (const [name, value] of Object.entries(fields)) {
+            form.append(name, value);
+        }
         try {
-            const response = await fetch(moveWallUrl, { method: "POST", body: form });
+            const response = await fetch(url, { method: "POST", body: form });
             if (response.ok) {
                 message.textContent = "";
-                return;
+                return true;
             }
-            message.textContent = response.status === 400 ? await response.text() : "The wall could not be saved.";
+            message.textContent = response.status === 400 ? await response.text() : "The change could not be saved.";
         } catch {
-            message.textContent = "The wall could not be saved. Check the connection and try again.";
+            message.textContent = "The change could not be saved. Check the connection and try again.";
         }
-        writeWall(wallId, original);
+        return false;
+    }
+
+    // The page is reloaded to draw the change, with the given wall or door selected again.
+    function reloadSelecting(type, id) {
+        sessionStorage.setItem(selectionKey, JSON.stringify(type === null ? null : { type: type, id: id }));
+        location.reload();
+    }
+
+    async function runAction(action) {
+        if (selection === null) {
+            return;
+        }
+        const id = selection.id;
+        if (selection.type === "wall") {
+            if (action === "add-door" && await send(urls.addDoorUrl, { wallId: id })) {
+                reloadSelecting("wall", id);
+            } else if (action === "delete" && await send(urls.deleteWallUrl, { wallId: id })) {
+                reloadSelecting(null, null);
+            }
+        } else if (action === "delete") {
+            if (await send(urls.deleteDoorUrl, { doorId: id })) {
+                reloadSelecting(null, null);
+            }
+        } else if (await send(urls.changeDoorUrl, { doorId: id, change: action })) {
+            reloadSelecting("door", id);
+        }
+    }
+
+    for (const button of document.querySelectorAll("#wall-actions [data-action], #door-actions [data-action]")) {
+        button.addEventListener("click", () => runAction(button.dataset.action));
     }
 
     svg.addEventListener("pointerdown", (event) => {
         const target = event.target;
+        const door = target.closest(".door");
+        const point = toFloorPoint(event);
         if (target.classList.contains("wall-handle")) {
-            drag = { wallId: selectedWallId, end: target.dataset.end, original: readWall(selectedWallId) };
+            drag = { type: "wall", wallId: selection.id, end: target.dataset.end, original: readWall(selection.id) };
+        } else if (door !== null) {
+            select("door", door.dataset.doorId);
+            const wall = readWall(door.dataset.wallId);
+            const offset = Number(door.dataset.offset);
+            drag = { type: "door", door: door, wall: wall, width: Number(door.dataset.width), original: offset, grabOffset: distanceAlongWall(wall, point) - offset };
         } else if (target.classList.contains("wall-grab")) {
-            select(target.dataset.wallId);
+            select("wall", target.dataset.wallId);
             const original = readWall(target.dataset.wallId);
-            const point = toFloorPoint(event);
-            drag = { wallId: target.dataset.wallId, end: null, original: original, grabX: point.x - original.startX, grabY: point.y - original.startY };
+            drag = { type: "wall", wallId: target.dataset.wallId, end: null, original: original, grabX: point.x - original.startX, grabY: point.y - original.startY };
         } else {
-            select(null);
+            select(null, null);
             return;
         }
         event.preventDefault();
@@ -204,36 +276,62 @@
             return;
         }
         const point = toFloorPoint(event);
-        const wall = drag.end === null ? moveWall(drag.original, { x: point.x - drag.grabX, y: point.y - drag.grabY }, drag.wallId) : resizeWall(drag.original, drag.end, point, drag.wallId);
-        writeWall(drag.wallId, wall);
+        if (drag.type === "door") {
+            writeDoorOffset(drag.door, slideDoor(drag, point));
+        } else if (drag.end === null) {
+            writeWall(drag.wallId, moveWall(drag.original, { x: point.x - drag.grabX, y: point.y - drag.grabY }, drag.wallId));
+        } else {
+            writeWall(drag.wallId, resizeWall(drag.original, drag.end, point, drag.wallId));
+        }
     });
 
-    svg.addEventListener("pointerup", () => {
+    svg.addEventListener("pointerup", async () => {
         if (drag === null) {
             return;
         }
         const finished = drag;
         drag = null;
+        if (finished.type === "door") {
+            const offset = Number(finished.door.dataset.offset);
+            if (offset !== finished.original && !await send(urls.moveDoorUrl, { doorId: finished.door.dataset.doorId, offsetMm: offset })) {
+                writeDoorOffset(finished.door, finished.original);
+            }
+            return;
+        }
         const wall = readWall(finished.wallId);
-        if (wall.startX !== finished.original.startX || wall.startY !== finished.original.startY || wall.endX !== finished.original.endX || wall.endY !== finished.original.endY) {
-            saveWall(finished.wallId, wall, finished.original);
+        const original = finished.original;
+        const moved = wall.startX !== original.startX || wall.startY !== original.startY || wall.endX !== original.endX || wall.endY !== original.endY;
+        if (moved && !await send(urls.moveWallUrl, { wallId: finished.wallId, startX: wall.startX, startY: wall.startY, endX: wall.endX, endY: wall.endY })) {
+            writeWall(finished.wallId, original);
         }
     });
 
     // A drag the browser cancels, such as when the window loses focus, is undone.
     svg.addEventListener("pointercancel", () => {
-        if (drag !== null) {
-            writeWall(drag.wallId, drag.original);
-            drag = null;
+        if (drag === null) {
+            return;
         }
+        if (drag.type === "door") {
+            writeDoorOffset(drag.door, drag.original);
+        } else {
+            writeWall(drag.wallId, drag.original);
+        }
+        drag = null;
     });
 
     // Delete and Backspace both delete, since Mac keyboards label Backspace as Delete. Keys
     // typed into a field are left alone.
     document.addEventListener("keydown", (event) => {
-        if ((event.key === "Delete" || event.key === "Backspace") && selectedWallId !== null && !event.target.closest("input, textarea, select")) {
+        if ((event.key === "Delete" || event.key === "Backspace") && selection !== null && !event.target.closest("input, textarea, select")) {
             event.preventDefault();
-            deleteForm.requestSubmit();
+            runAction("delete");
         }
     });
+
+    // After a reload, the wall or door that was selected is selected again if it still exists.
+    const saved = JSON.parse(sessionStorage.getItem(selectionKey));
+    sessionStorage.removeItem(selectionKey);
+    if (saved !== null && svg.querySelector(`[data-${saved.type}-id='${saved.id}']`) !== null) {
+        select(saved.type, saved.id);
+    }
 }());
