@@ -5,9 +5,9 @@ and Administrators. Designed for a tablet.
 
 ## Current page
 
-**Status: built,** except that it still waits for a building marked Done.
+**Status: built.**
 
-`/` shows "No buildings are ready yet" while there are no buildings, with a link to
+`/` shows "No buildings yet" while there are no buildings, with a link to
 Buildings for Administrators, and a placeholder otherwise.
 
 ## Floor view

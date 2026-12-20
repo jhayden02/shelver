@@ -1,17 +1,17 @@
 @model int
 @{
     ViewData["Title"] = "Home";
-    int readyBuildingCount = Model;
+    int buildingCount = Model;
 }
 
 <div class="page-narrow">
-    @if (readyBuildingCount == 0 && User.IsInRole(Roles.Administrator))
+    @if (buildingCount == 0 && User.IsInRole(Roles.Administrator))
     {
-        <p>No buildings are ready yet. Set one up in <a asp-controller="Buildings" asp-action="Index">Buildings</a>.</p>
+        <p>No buildings yet. Create one in <a asp-controller="Buildings" asp-action="Index">Buildings</a>.</p>
     }
-    else if (readyBuildingCount == 0)
+    else if (buildingCount == 0)
     {
-        <p>No buildings are ready yet. An Administrator sets them up.</p>
+        <p>No buildings yet. An Administrator creates them.</p>
     }
     else
     {

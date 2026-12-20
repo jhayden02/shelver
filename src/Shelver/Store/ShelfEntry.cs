@@ -24,9 +24,9 @@ namespace Shelver.Store;
 public class ShelfEntry
 {
     public string Id { get; set; } = "";
-    public string Room { get; set; } = "";
-    public int Position { get; set; }
 
-    // This is Room followed by Position, such as A5.
-    public string Name => $"{Room}{Position}";
+    // This is the shelf's name, such as B6.
+    public string Name { get; set; } = "";
+
+    public int LevelCount { get; set; }
 }

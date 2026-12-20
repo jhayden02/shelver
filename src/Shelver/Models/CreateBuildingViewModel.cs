@@ -22,9 +22,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Shelver.Models;
 
-// The create form binds to this instead of Building so a posted form cannot set fields such
-// as Id or State. Sizes are entered in decimal feet and converted to millimeters on save. The
-// numbers are nullable so a blank field reports "required" instead of silently becoming 0.
+// The create form binds to this instead of Building so a posted form cannot set its Id. Sizes
+// are entered in decimal feet and converted to millimeters on save. The numbers are nullable
+// so a blank field reports "required" instead of silently becoming 0.
 public class CreateBuildingViewModel
 {
     [Required]

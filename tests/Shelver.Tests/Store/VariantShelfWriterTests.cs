@@ -30,11 +30,11 @@ public class VariantShelfWriterTests
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
         VariantShelfWriter writer = new VariantShelfWriter(store);
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("first").ToList());
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => shelves.Append(new ShelfPlacement { ShelfId = "first" }).ToList());
 
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("second").ToList());
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => shelves.Append(new ShelfPlacement { ShelfId = "second" }).ToList());
 
-        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).ShelfIds);
+        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).Shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public class VariantShelfWriterTests
         VariantShelfWriter firstWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(100) });
         VariantShelfWriter secondWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(300) });
 
-        await Task.WhenAll(firstWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("first").ToList()), secondWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<string> shelfIds) => shelfIds.Append("second").ToList()));
+        await Task.WhenAll(firstWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => shelves.Append(new ShelfPlacement { ShelfId = "first" }).ToList()), secondWriter.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => shelves.Append(new ShelfPlacement { ShelfId = "second" }).ToList()));
 
-        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).ShelfIds);
+        Assert.Equal(new List<string> { "first", "second" }, Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).Shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class VariantShelfWriterTests
         List<string> variantIds = Enumerable.Range(1, IStore.MaxVariantsPerWrite + 5).Select((int number) => store.AddVariant($"Product {number}")).ToList();
         VariantShelfWriter writer = new VariantShelfWriter(new ControlledStore(store) { FailingWriteNumber = 2 });
 
-        ShelfChangeResult result = await writer.ChangeShelvesAsync(variantIds, (List<string> shelfIds) => new List<string> { "shelf" });
+        ShelfChangeResult result = await writer.ChangeShelvesAsync(variantIds, (List<ShelfPlacement> shelves) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "shelf" } });
 
         Assert.Equal(variantIds.Take(IStore.MaxVariantsPerWrite), result.WrittenVariantIds);
         Assert.Equal(variantIds.Skip(IStore.MaxVariantsPerWrite), result.NotWrittenVariantIds);
@@ -72,7 +72,7 @@ public class VariantShelfWriterTests
         string variantId = store.AddVariant("Hammer");
         VariantShelfWriter writer = new VariantShelfWriter(store);
 
-        ShelfChangeResult result = await writer.ChangeShelvesAsync(new List<string> { variantId, "gid://shopify/ProductVariant/999" }, (List<string> shelfIds) => new List<string> { "shelf" });
+        ShelfChangeResult result = await writer.ChangeShelvesAsync(new List<string> { variantId, "gid://shopify/ProductVariant/999" }, (List<ShelfPlacement> shelves) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "shelf" } });
 
         Assert.Equal(new List<string> { variantId }, result.WrittenVariantIds);
         Assert.Equal(new List<string> { "gid://shopify/ProductVariant/999" }, result.NotWrittenVariantIds);

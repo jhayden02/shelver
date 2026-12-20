@@ -31,6 +31,7 @@ public class StoreVariant
     // The store tracks quantity per site, not per shelf, so this is the total across sites.
     public int TotalQuantity { get; set; }
 
-    // These are the IDs of the Shelf entries the variant's location field references.
-    public List<string> ShelfIds { get; set; } = new List<string>();
+    // These are the shelves the variant's location field references, in its order, each with
+    // the variant's levels from the levels field.
+    public List<ShelfPlacement> Shelves { get; set; } = new List<ShelfPlacement>();
 }

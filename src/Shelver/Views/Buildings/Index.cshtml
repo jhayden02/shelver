@@ -19,7 +19,6 @@ else
             <tr>
                 <th>Name</th>
                 <th>Floors</th>
-                <th>State</th>
                 <th></th>
             </tr>
         </thead>
@@ -29,7 +28,6 @@ else
                 <tr>
                     <td>@building.Name</td>
                     <td>@building.Floors.Count</td>
-                    <td>@building.State</td>
                     <td><a asp-action="Edit" asp-route-id="@building.Id">Edit</a></td>
                 </tr>
             }

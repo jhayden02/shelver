@@ -20,9 +20,9 @@
 
 namespace Shelver.Store;
 
-// This is the whole list of shelves one variant should be on after a write.
+// This is the whole list of shelves, with levels, one variant should be on after a write.
 public class VariantShelves
 {
     public string VariantId { get; set; } = "";
-    public List<string> ShelfIds { get; set; } = new List<string>();
+    public List<ShelfPlacement> Shelves { get; set; } = new List<ShelfPlacement>();
 }

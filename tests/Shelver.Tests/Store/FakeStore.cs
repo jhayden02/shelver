@@ -67,7 +67,7 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
-            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.ShelfIds.Contains(shelfId)).Select(Copy).ToList());
+            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.Shelves.Any((ShelfPlacement shelf) => shelf.ShelfId == shelfId)).Select(Copy).ToList());
         }
     }
 
@@ -75,7 +75,7 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
-            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.ShelfIds.Count == 0).Select(Copy).ToList());
+            return Task.FromResult(_variants.Where((StoreVariant variant) => variant.Shelves.Count == 0).Select(Copy).ToList());
         }
     }
 
@@ -85,7 +85,7 @@ public class FakeStore : IStore
         {
             foreach (VariantShelves change in changes)
             {
-                _variants.Single((StoreVariant variant) => variant.Id == change.VariantId).ShelfIds = change.ShelfIds.Distinct().ToList();
+                _variants.Single((StoreVariant variant) => variant.Id == change.VariantId).Shelves = ShelfPlacement.MergeByShelf(change.Shelves);
             }
             return Task.CompletedTask;
         }
@@ -96,7 +96,7 @@ public class FakeStore : IStore
         lock (_lock)
         {
             string id = $"gid://shopify/Metaobject/{_nextId++}";
-            _shelves.Add(new ShelfEntry { Id = id, Room = entry.Room, Position = entry.Position });
+            _shelves.Add(new ShelfEntry { Id = id, Name = entry.Name, LevelCount = entry.LevelCount });
             return Task.FromResult(id);
         }
     }
@@ -108,8 +108,8 @@ public class FakeStore : IStore
             foreach (ShelfEntry entry in entries)
             {
                 ShelfEntry shelf = _shelves.Single((ShelfEntry candidate) => candidate.Id == entry.Id);
-                shelf.Room = entry.Room;
-                shelf.Position = entry.Position;
+                shelf.Name = entry.Name;
+                shelf.LevelCount = entry.LevelCount;
             }
             return Task.CompletedTask;
         }
@@ -123,7 +123,7 @@ public class FakeStore : IStore
             _shelves.RemoveAll((ShelfEntry shelf) => shelf.Id == shelfId);
             foreach (StoreVariant variant in _variants)
             {
-                variant.ShelfIds.Remove(shelfId);
+                variant.Shelves.RemoveAll((ShelfPlacement shelf) => shelf.ShelfId == shelfId);
             }
             return Task.CompletedTask;
         }
@@ -132,6 +132,6 @@ public class FakeStore : IStore
     // Callers get copies, so changing a returned list cannot change the store without a write.
     private static StoreVariant Copy(StoreVariant variant)
     {
-        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, ShelfIds = variant.ShelfIds.ToList() };
+        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, Shelves = variant.Shelves.Select((ShelfPlacement shelf) => new ShelfPlacement { ShelfId = shelf.ShelfId, Levels = shelf.Levels.ToList() }).ToList() };
     }
 }

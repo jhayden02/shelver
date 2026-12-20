@@ -60,8 +60,7 @@ development store. CI runs them against the development store in the repository 
 
 ## Shelves in Shopify
 
-**Status: built, except the Shelf entry's Levels field, the levels field, and removing the
-Shelf entry's Room and Position fields.**
+**Status: built.**
 
 At startup, shelver creates three definitions in the store if they are missing:
 
@@ -99,9 +98,10 @@ loading a save.**
 
 - Only shelver writes location and levels fields. Before any write, shelver reads the
   variant's current fields, applies its change, and writes both back whole.
-- Writes are sent in groups of up to 25 variants, the most Shopify allows in one call. Each
-  group is written completely or not at all. The first group that fails stops the rest, and
-  shelver reports which variants were written and which were not.
+- Writes are sent in groups of up to 12 variants: each variant is two fields, and Shopify
+  writes at most 25 in one call. Each group is written completely or not at all. The first
+  group that fails stops the rest, and shelver reports which variants were written and which
+  were not.
 - A shelf's contents are changed only by the user [editing](pages/shelf-view.md#editing) it,
   and a building's shelves only while no one is editing them.
 - Writes run one at a time. A variant on several shelves can be edited from each of them at

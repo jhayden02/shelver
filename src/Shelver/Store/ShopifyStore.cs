@@ -23,14 +23,17 @@ using System.Text.Json;
 namespace Shelver.Store;
 
 // This implements the store interface with Shopify's GraphQL Admin API. Shelves are entries of
-// the app-owned $app:shelf metaobject type, and a variant's shelves are its $app.location
-// metafield, a list of references to those entries.
+// the app-owned $app:shelf metaobject type. A variant's shelves are its $app.location
+// metafield, a list of references to those entries, and its levels are its $app.levels
+// metafield, JSON mapping an entry's ID to a list of levels.
 public class ShopifyStore : IStore
 {
     private const string ShelfType = "$app:shelf";
     private const string AppNamespace = "$app";
     private const string LocationKey = "location";
     private const string LocationType = "list.metaobject_reference";
+    private const string LevelsKey = "levels";
+    private const string LevelsType = "json";
 
     // This is the most nodes Shopify returns in one request.
     private const int PageSize = 250;
@@ -44,7 +47,8 @@ public class ShopifyStore : IStore
             inventoryQuantity
             image { url }
             product { title featuredMedia { preview { image { url } } } }
-            metafield(namespace: "$app", key: "location") { jsonValue }
+            location: metafield(namespace: "$app", key: "location") { jsonValue }
+            levels: metafield(namespace: "$app", key: "levels") { jsonValue }
         }
         """;
 
@@ -61,7 +65,8 @@ public class ShopifyStore : IStore
         const string query = """
             query {
                 metaobjectDefinitionByType(type: "$app:shelf") { id }
-                metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "location") { nodes { id } }
+                location: metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "location") { nodes { id } }
+                levels: metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "levels") { nodes { id } }
             }
             """;
         JsonElement data = await _client.SendAsync(query, new Dictionary<string, object?>());
@@ -75,9 +80,8 @@ public class ShopifyStore : IStore
                         type: "$app:shelf", name: "Shelf", displayNameKey: "name",
                         access: { admin: MERCHANT_READ },
                         fieldDefinitions: [
-                            { key: "room", name: "Room", type: "single_line_text_field", required: true },
-                            { key: "position", name: "Position", type: "number_integer", required: true },
-                            { key: "name", name: "Name", type: "single_line_text_field", required: true }
+                            { key: "name", name: "Name", type: "single_line_text_field", required: true },
+                            { key: "levels", name: "Levels", type: "number_integer", required: true }
                         ]
                     }) { metaobjectDefinition { id } userErrors { message } }
                 }
@@ -90,7 +94,7 @@ public class ShopifyStore : IStore
             shelfDefinitionId = data.GetProperty("metaobjectDefinitionByType").GetProperty("id").GetString()!;
         }
 
-        if (data.GetProperty("metafieldDefinitions").GetProperty("nodes").GetArrayLength() == 0)
+        if (data.GetProperty("location").GetProperty("nodes").GetArrayLength() == 0)
         {
             const string createLocation = """
                 mutation($shelfDefinitionId: String!) {
@@ -104,6 +108,21 @@ public class ShopifyStore : IStore
                 """;
             JsonElement createdLocation = await _client.SendAsync(createLocation, new Dictionary<string, object?> { ["shelfDefinitionId"] = shelfDefinitionId });
             ThrowOnUserErrors(createdLocation.GetProperty("metafieldDefinitionCreate"));
+        }
+
+        if (data.GetProperty("levels").GetProperty("nodes").GetArrayLength() == 0)
+        {
+            const string createLevels = """
+                mutation {
+                    metafieldDefinitionCreate(definition: {
+                        namespace: "$app", key: "levels", name: "Levels", ownerType: PRODUCTVARIANT,
+                        type: "json",
+                        access: { admin: MERCHANT_READ }
+                    }) { createdDefinition { id } userErrors { message } }
+                }
+                """;
+            JsonElement createdLevels = await _client.SendAsync(createLevels, new Dictionary<string, object?>());
+            ThrowOnUserErrors(createdLevels.GetProperty("metafieldDefinitionCreate"));
         }
     }
 
@@ -168,7 +187,7 @@ public class ShopifyStore : IStore
             }
             """ + VariantFields;
         List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?>(), (JsonElement data) => data.GetProperty("productVariants"));
-        return nodes.Select(ToStoreVariant).Where((StoreVariant variant) => variant.ShelfIds.Count == 0).ToList();
+        return nodes.Select(ToStoreVariant).Where((StoreVariant variant) => variant.Shelves.Count == 0).ToList();
     }
 
     public async Task SetVariantShelvesAsync(List<VariantShelves> changes)
@@ -182,14 +201,16 @@ public class ShopifyStore : IStore
                 metafieldsSet(metafields: $metafields) { userErrors { message } }
             }
             """;
-        List<Dictionary<string, object?>> metafields = changes.Select((VariantShelves change) => new Dictionary<string, object?>
+        // Both fields of every variant go in one call, so they are written together or not at
+        // all. Shelves with no levels are left out of the levels field.
+        List<Dictionary<string, object?>> metafields = new List<Dictionary<string, object?>>();
+        foreach (VariantShelves change in changes)
         {
-            ["ownerId"] = change.VariantId,
-            ["namespace"] = AppNamespace,
-            ["key"] = LocationKey,
-            ["type"] = LocationType,
-            ["value"] = JsonSerializer.Serialize(change.ShelfIds.Distinct().ToList())
-        }).ToList();
+            List<ShelfPlacement> shelves = ShelfPlacement.MergeByShelf(change.Shelves);
+            Dictionary<string, List<int>> levels = shelves.Where((ShelfPlacement shelf) => shelf.Levels.Count > 0).ToDictionary((ShelfPlacement shelf) => shelf.ShelfId, (ShelfPlacement shelf) => shelf.Levels);
+            metafields.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = AppNamespace, ["key"] = LocationKey, ["type"] = LocationType, ["value"] = JsonSerializer.Serialize(shelves.Select((ShelfPlacement shelf) => shelf.ShelfId).ToList()) });
+            metafields.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = AppNamespace, ["key"] = LevelsKey, ["type"] = LevelsType, ["value"] = JsonSerializer.Serialize(levels) });
+        }
         JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["metafields"] = metafields });
         ThrowOnUserErrors(data.GetProperty("metafieldsSet"));
     }
@@ -221,7 +242,8 @@ public class ShopifyStore : IStore
         }
     }
 
-    // Shopify removes a deleted entry from every variant's location field itself.
+    // Shopify removes a deleted entry from every variant's location field itself. Its levels
+    // stay in the levels field, where reads ignore them and the next write drops them.
     public async Task DeleteShelfAsync(string shelfId)
     {
         const string mutation = """
@@ -261,9 +283,8 @@ public class ShopifyStore : IStore
     {
         return new List<Dictionary<string, string>>
         {
-            new Dictionary<string, string> { ["key"] = "room", ["value"] = entry.Room },
-            new Dictionary<string, string> { ["key"] = "position", ["value"] = entry.Position.ToString() },
-            new Dictionary<string, string> { ["key"] = "name", ["value"] = entry.Name }
+            new Dictionary<string, string> { ["key"] = "name", ["value"] = entry.Name },
+            new Dictionary<string, string> { ["key"] = "levels", ["value"] = entry.LevelCount.ToString() }
         };
     }
 
@@ -278,11 +299,15 @@ public class ShopifyStore : IStore
     }
 
     // An empty location field is stored as an empty list, and a variant that was never placed
-    // has no field at all. Both mean the variant is on no shelf.
+    // has no field at all. Both mean the variant is on no shelf. Levels are looked up for each
+    // shelf in the location field, so levels for any other shelf are ignored.
     private static StoreVariant ToStoreVariant(JsonElement node)
     {
         JsonElement product = node.GetProperty("product");
-        JsonElement location = node.GetProperty("metafield");
+        JsonElement location = node.GetProperty("location");
+        JsonElement levels = node.GetProperty("levels");
+        List<string> shelfIds = location.ValueKind == JsonValueKind.Null ? new List<string>() : location.GetProperty("jsonValue").EnumerateArray().Select((JsonElement id) => id.GetString()!).ToList();
+        Dictionary<string, List<int>> levelsByShelf = levels.ValueKind == JsonValueKind.Null ? new Dictionary<string, List<int>>() : levels.GetProperty("jsonValue").Deserialize<Dictionary<string, List<int>>>()!;
         return new StoreVariant
         {
             Id = node.GetProperty("id").GetString()!,
@@ -291,7 +316,7 @@ public class ShopifyStore : IStore
             Sku = node.GetProperty("sku").GetString() ?? "",
             ImageUrl = ReadImageUrl(node.GetProperty("image")) ?? ReadProductImageUrl(product.GetProperty("featuredMedia")),
             TotalQuantity = node.GetProperty("inventoryQuantity").ValueKind == JsonValueKind.Null ? 0 : node.GetProperty("inventoryQuantity").GetInt32(),
-            ShelfIds = location.ValueKind == JsonValueKind.Null ? new List<string>() : location.GetProperty("jsonValue").EnumerateArray().Select((JsonElement id) => id.GetString()!).ToList()
+            Shelves = shelfIds.Select((string shelfId) => new ShelfPlacement { ShelfId = shelfId, Levels = levelsByShelf.GetValueOrDefault(shelfId) ?? new List<int>() }).ToList()
         };
     }
 

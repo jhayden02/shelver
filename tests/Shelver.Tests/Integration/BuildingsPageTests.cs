@@ -41,7 +41,6 @@ public class BuildingsPageTests
 
         Building building = await LoadOnlyBuildingAsync(factory);
         Assert.Equal("Warehouse", building.Name);
-        Assert.Equal(BuildingState.Setup, building.State);
         Assert.Equal(new[] { 1, 2 }, building.Floors.Select((Floor floor) => floor.Number).OrderBy((int number) => number));
         Assert.All(building.Floors, (Floor floor) =>
         {

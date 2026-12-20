@@ -26,6 +26,5 @@ public class Building
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    public BuildingState State { get; set; } = BuildingState.Setup;
     public List<Floor> Floors { get; set; } = new List<Floor>();
 }

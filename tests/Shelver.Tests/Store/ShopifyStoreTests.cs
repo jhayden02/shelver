@@ -30,35 +30,39 @@ namespace Shelver.Tests.Store;
 public class ShopifyStoreTests
 {
     [SkippableFact]
-    public async Task ShelfLifecycle_DevelopmentStore_WritesAndReadsLocations()
+    public async Task ShelfLifecycle_DevelopmentStore_WritesAndReadsLocationsAndLevels()
     {
         ShopifyStore store = await CreateStoreAsync();
         await store.CreateDefinitionsAsync();
         StoreVariant variant = (await store.GetVariantsWithNoShelfAsync()).First();
-        string shelfId = await store.CreateShelfAsync(new ShelfEntry { Room = "Test", Position = 1 });
-        bool isShelfDeleted = false;
+        string shelfId = await store.CreateShelfAsync(new ShelfEntry { Name = "Test", LevelCount = 3 });
+        string unplacedShelfId = await store.CreateShelfAsync(new ShelfEntry { Name = "Test unplaced", LevelCount = 1 });
+        List<string> shelfIdsToDelete = new List<string> { shelfId, unplacedShelfId };
         try
         {
-            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id, ShelfIds = new List<string> { shelfId } } });
+            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelfId, Levels = new List<int> { 3, 1 } }, new ShelfPlacement { ShelfId = unplacedShelfId } } } });
 
             Assert.Contains(variant.Id, (await store.GetVariantsOnShelfAsync(shelfId)).Select((StoreVariant onShelf) => onShelf.Id));
-            Assert.Equal(new List<string> { shelfId }, Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).ShelfIds);
+            List<ShelfPlacement> shelves = Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).Shelves;
+            Assert.Equal(new List<string> { shelfId, unplacedShelfId }, shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
+            Assert.Equal(new List<int> { 1, 3 }, shelves[0].Levels);
+            Assert.Empty(shelves[1].Levels);
             Assert.DoesNotContain(variant.Id, (await store.GetVariantsWithNoShelfAsync()).Select((StoreVariant unplaced) => unplaced.Id));
 
-            await store.UpdateShelvesAsync(new List<ShelfEntry> { new ShelfEntry { Id = shelfId, Room = "Test", Position = 2 } });
+            await store.UpdateShelvesAsync(new List<ShelfEntry> { new ShelfEntry { Id = shelfId, Name = "Test renamed", LevelCount = 4 } });
             Assert.Contains(variant.Id, (await store.GetVariantsOnShelfAsync(shelfId)).Select((StoreVariant onShelf) => onShelf.Id));
 
             await store.DeleteShelfAsync(shelfId);
-            isShelfDeleted = true;
-            Assert.Empty(Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).ShelfIds);
+            shelfIdsToDelete.Remove(shelfId);
+            Assert.Equal(new List<string> { unplacedShelfId }, Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).Shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
         }
         finally
         {
-            if (!isShelfDeleted)
+            foreach (string shelfIdToDelete in shelfIdsToDelete)
             {
-                await store.DeleteShelfAsync(shelfId);
+                await store.DeleteShelfAsync(shelfIdToDelete);
             }
-            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id, ShelfIds = new List<string>() } });
+            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id } });
         }
     }
 
