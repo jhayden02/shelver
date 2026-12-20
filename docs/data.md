@@ -66,7 +66,8 @@ At startup, shelver creates three definitions in the store if they are missing:
 
 - **Shelf** metaobject, owned by shelver as an app type (`$app:shelf`) that staff can only
   read. Shelves are created, changed, and deleted only through shelver. One entry per shelf,
-  holding a copy of shelver's values so staff can read them in the admin and in exports:
+  holding a copy of shelver's values. The admin does not list these entries; see
+  [#22](https://github.com/jhayden02/shelver/issues/22):
 
   | Field | Type | Required |
   |---|---|---|
