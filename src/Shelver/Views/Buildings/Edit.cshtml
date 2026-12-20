@@ -3,21 +3,8 @@
     ViewData["Title"] = Model.Building.Name;
 }
 
-<h1 class="building-title">@Model.Building.Name</h1>
-
-@* Each floor is a link, so the selected floor is part of the address and the back button
-   returns to the previous floor. *@
-<ul class="nav nav-pills mb-3">
-    @foreach (Floor floor in Model.Building.Floors)
-    {
-        <li class="nav-item">
-            <a class="nav-link @(floor.Number == Model.Floor.Number ? "active" : "")" asp-action="Edit" asp-route-id="@Model.Building.Id" asp-route-floor="@floor.Number">Floor @floor.Number</a>
-        </li>
-    }
-</ul>
-
-<div class="row">
-    <div class="col-md-4">
+<div class="row editor-layout">
+    <div class="col-md-4 editor-panel">
         <h2 class="h5">Size</h2>
         <form asp-action="EditFloor" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -88,7 +75,26 @@
          data-rotate-shelf-url="@Url.Action("RotateShelf", route)"
          data-edit-shelf-url="@Url.Action("EditShelf", route)"
          data-delete-shelf-url="@Url.Action("DeleteShelf", route)">
-        <partial name="_FloorSvg" model="Model.Floor" />
+        @* The building's name and floor links sit centered above the floor. Each floor is a
+           link, so the selected floor is part of the address and the back button returns to
+           the previous floor. *@
+        <h1 class="building-title text-center">@Model.Building.Name</h1>
+        @* A building with one floor has nothing to choose, so it shows no floor links. *@
+        @if (Model.Building.Floors.Count > 1)
+        {
+            <ul class="nav nav-pills justify-content-center mb-3">
+                @foreach (Floor floor in Model.Building.Floors)
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(floor.Number == Model.Floor.Number ? "active" : "")" asp-action="Edit" asp-route-id="@Model.Building.Id" asp-route-floor="@floor.Number">Floor @floor.Number</a>
+                    </li>
+                }
+            </ul>
+        }
+        @* The floor's width divided by its height lets the stylesheet fit it to the screen. *@
+        <div class="floor-fit" style="--floor-aspect: @((Model.Floor.WidthMm / (double)Model.Floor.HeightMm).ToString(System.Globalization.CultureInfo.InvariantCulture))">
+            <partial name="_FloorSvg" model="Model.Floor" />
+        </div>
     </div>
 </div>
 

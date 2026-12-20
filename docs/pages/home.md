@@ -3,19 +3,17 @@
 The everyday view for finding products and choosing shelves to audit. Available to Auditors
 and Administrators. Designed for a tablet.
 
-## Current page
-
-**Status: built.**
-
-`/` shows "No buildings yet" while there are no buildings, with a link to
-Buildings for Administrators, and a placeholder otherwise.
-
 ## Floor view
 
-**Status: planned.**
+**Status: partly built: everything except opening shelf views and the sorted lists.**
 
-- A picker chooses a building and floor. Buildings appear as soon as they are created.
-- The floor is drawn with its shelves. Tapping a shelf opens its [shelf view](shelf-view.md).
+- `/` shows "No buildings yet" while there are no buildings, with a link to Buildings for
+  Administrators.
+- Links choose a building and floor, as `/?building={id}&floor={number}`, so the back button
+  works. The default is floor 1 of the first building by name. Buildings appear as soon as
+  they are created.
+- The floor is drawn with its walls, doors, and shelves, as in the
+  [Buildings editor](buildings.md). Tapping a shelf opens its [shelf view](shelf-view.md).
 - Shelves can be listed and sorted by last adjusted or last audited, from
   [history](../history.md).
 

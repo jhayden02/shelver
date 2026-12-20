@@ -200,6 +200,75 @@ body {
   height: auto;
 }
 
+/* On Home and in the editor, the page is exactly the screen's height, less the footer's 60px,
+   and spans its whole width. The floor's area takes whatever height is left above it. */
+body:has(.floor-fit) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 60px);
+}
+
+body:has(.floor-fit) > .container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  max-width: none;
+}
+
+body:has(.floor-fit) main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Home's floor and its links take all the height left. */
+.floor-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The floor is drawn as large as fits both the area's width and its height, keeping its
+   proportions, centered across the width and at the top, right below its links. The 2px allow
+   for its border. */
+.floor-fit {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.floor-fit .building {
+  width: min(100cqw, calc((100cqh - 2px) * var(--floor-aspect)));
+}
+
+/* The editor's panel and floor share the screen's height. Side by side, the panel scrolls on
+   its own. Stacked on a narrow screen, the two scroll together, and the floor and its links
+   fit the height of the scrolling area below the panel. */
+.editor-layout {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#building-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+@media (min-width: 768px) {
+  .editor-panel {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
 /* This fills the space a building would take and centers the create button inside it. */
 .building-empty {
   display: flex;
@@ -229,7 +298,6 @@ body {
   stroke-width: 16px;
   vector-effect: non-scaling-stroke;
   pointer-events: stroke;
-  cursor: move;
 }
 
 .building .wall-handle {
@@ -244,6 +312,12 @@ body {
 .building .door-grab {
   fill: transparent;
   pointer-events: all;
+}
+
+/* Only the editor can move things, so only it shows the move cursor. */
+#building-editor .wall-grab,
+#building-editor .door-grab,
+#building-editor .shelf {
   cursor: move;
 }
 
@@ -253,10 +327,6 @@ body {
 
 /* Shelf outlines are sized in screen pixels, so they read the same at any zoom. The name
    ignores the pointer, so it never gets in the way of grabbing its shelf. */
-.building .shelf {
-  cursor: move;
-}
-
 .building .shelf-body {
   fill: var(--building-shelf);
   stroke: var(--building-line);

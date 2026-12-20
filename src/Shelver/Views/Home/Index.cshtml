@@ -1,20 +1,49 @@
-@model int
+@model HomeViewModel
 @{
     ViewData["Title"] = "Home";
-    int buildingCount = Model;
 }
 
-<div class="page-narrow">
-    @if (buildingCount == 0 && User.IsInRole(Roles.Administrator))
-    {
-        <p>No buildings yet. Create one in <a asp-controller="Buildings" asp-action="Index">Buildings</a>.</p>
-    }
-    else if (buildingCount == 0)
-    {
-        <p>No buildings yet. An Administrator creates them.</p>
-    }
-    else
-    {
-        <p>Viewing buildings is coming soon.</p>
-    }
-</div>
+@if (Model.Building == null || Model.Floor == null)
+{
+    <div class="page-narrow">
+        @if (User.IsInRole(Roles.Administrator))
+        {
+            <p>No buildings yet. Create one in <a asp-controller="Buildings" asp-action="Index">Buildings</a>.</p>
+        }
+        else
+        {
+            <p>No buildings yet. An Administrator creates them.</p>
+        }
+    </div>
+}
+else
+{
+    @* The building and floor links sit centered above the floor. Each is a link, so the
+       address names what is shown and the back button returns to the previous one. *@
+    <div class="floor-view">
+        <ul class="nav nav-pills justify-content-center mb-2">
+            @foreach (Building building in Model.Buildings)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(building.Id == Model.Building.Id ? "active" : "")" asp-action="Index" asp-route-building="@building.Id">@building.Name</a>
+                </li>
+            }
+        </ul>
+        @* A building with one floor has nothing to choose, so it shows no floor links. *@
+        @if (Model.Building.Floors.Count > 1)
+        {
+            <ul class="nav nav-pills justify-content-center mb-3">
+                @foreach (Floor floor in Model.Building.Floors)
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(floor.Number == Model.Floor.Number ? "active" : "")" asp-action="Index" asp-route-building="@Model.Building.Id" asp-route-floor="@floor.Number">Floor @floor.Number</a>
+                    </li>
+                }
+            </ul>
+        }
+        @* The floor's width divided by its height lets the stylesheet fit it to the screen. *@
+        <div class="floor-fit" style="--floor-aspect: @((Model.Floor.WidthMm / (double)Model.Floor.HeightMm).ToString(System.Globalization.CultureInfo.InvariantCulture))">
+            <partial name="_FloorSvg" model="Model.Floor" />
+        </div>
+    </div>
+}

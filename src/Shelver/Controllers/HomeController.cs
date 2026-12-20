@@ -36,10 +36,29 @@ public class HomeController : Controller
         _database = database;
     }
 
-    public async Task<IActionResult> Index()
+    // With no building given, this shows the first building by name. With no floor given, it
+    // shows floor 1. A building or floor that does not exist is not found.
+    public async Task<IActionResult> Index(int? building, int floor = 1)
     {
-        int buildingCount = await _database.Buildings.CountAsync();
-        return View(buildingCount);
+        List<Building> buildings = await _database.Buildings.OrderBy((Building candidate) => candidate.Name).ToListAsync();
+        if (buildings.Count == 0)
+        {
+            return View(new HomeViewModel());
+        }
+        int buildingId = building ?? buildings[0].Id;
+        Building? selectedBuilding = await _database.Buildings
+            .Include((Building candidate) => candidate.Floors.OrderBy((Floor candidateFloor) => candidateFloor.Number))
+            .ThenInclude((Floor candidateFloor) => candidateFloor.Walls)
+            .ThenInclude((Wall wall) => wall.Doors)
+            .Include((Building candidate) => candidate.Floors)
+            .ThenInclude((Floor candidateFloor) => candidateFloor.Shelves)
+            .SingleOrDefaultAsync((Building candidate) => candidate.Id == buildingId);
+        Floor? selectedFloor = selectedBuilding?.Floors.SingleOrDefault((Floor candidateFloor) => candidateFloor.Number == floor);
+        if (selectedBuilding == null || selectedFloor == null)
+        {
+            return NotFound();
+        }
+        return View(new HomeViewModel { Buildings = buildings, Building = selectedBuilding, Floor = selectedFloor });
     }
 
     [AllowAnonymous]
