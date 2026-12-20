@@ -74,17 +74,19 @@ public class VariantShelfWriter
         return result;
     }
 
-    // The printable location is the names of the variant's shelves in name order, such as
-    // "B6, C1". Names come from shelver's database, so a renamed shelf must be saved before its
-    // variants are rewritten. A shelf shelver does not have is left out.
+    // The printable location lists the variant's shelves in name order, each with its levels
+    // there, such as "B6-2, B6-3, C1". A shelf the variant is unplaced on shows its name alone.
+    // Names come from shelver's database, so a renamed shelf must be saved before its variants
+    // are rewritten. A shelf shelver does not have is left out.
     private async Task AddLocationTextAsync(List<VariantShelves> changes)
     {
         List<string> shelfIds = changes.SelectMany((VariantShelves change) => change.Shelves).Select((ShelfPlacement shelf) => shelf.ShelfId).Distinct().ToList();
         Dictionary<string, string> namesByShelfId = await _database.Shelves.Where((Shelf shelf) => shelfIds.Contains(shelf.StoreEntryId)).ToDictionaryAsync((Shelf shelf) => shelf.StoreEntryId, (Shelf shelf) => shelf.Name);
         foreach (VariantShelves change in changes)
         {
-            List<string> names = change.Shelves.Select((ShelfPlacement shelf) => namesByShelfId.GetValueOrDefault(shelf.ShelfId)).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
-            change.LocationText = string.Join(", ", names);
+            List<ShelfPlacement> knownShelves = ShelfPlacement.MergeByShelf(change.Shelves).Where((ShelfPlacement shelf) => namesByShelfId.ContainsKey(shelf.ShelfId)).OrderBy((ShelfPlacement shelf) => namesByShelfId[shelf.ShelfId], StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> parts = knownShelves.SelectMany((ShelfPlacement shelf) => shelf.Levels.Count == 0 ? new List<string> { namesByShelfId[shelf.ShelfId] } : shelf.Levels.Select((int level) => $"{namesByShelfId[shelf.ShelfId]}-{level}").ToList()).ToList();
+            change.LocationText = string.Join(", ", parts);
         }
     }
 }

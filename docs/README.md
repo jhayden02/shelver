@@ -47,8 +47,8 @@ store does not have and also enforces a certain way of interacting with the inve
 - **Location field:** the variant metafield listing references to the shelves a variant is
   on. This is not Shopify's own "Location," which means a whole site. See
   [data.md](data.md#shelves-in-shopify).
-- **Printable location field:** the variant metafield holding the names of a variant's
-  shelves as text, such as `B6, C1`, for other apps to print. See
+- **Printable location field:** the variant metafield holding a variant's shelves and levels
+  as text, such as `B6-2, C1`, for other apps to print. See
   [data.md](data.md#shelves-in-shopify).
 - **Unplaced:** a variant the store lists on a shelf without a level.
 - **No location:** a variant the store lists on no shelf at all.

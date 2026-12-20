@@ -32,16 +32,16 @@ public class VariantShelfWriterTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangeShelves_WritesShelfNamesInNameOrder()
+    public async Task ChangeShelves_WritesShelfNamesAndLevelsInNameOrder()
     {
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
         _database.AddShelves(new Dictionary<string, string> { ["first"] = "C1", ["second"] = "b6" });
         VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext());
 
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "first", Levels = new List<int> { 2 } }, new ShelfPlacement { ShelfId = "second" }, new ShelfPlacement { ShelfId = "unknown" } });
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> shelves) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "first", Levels = new List<int> { 3, 1 } }, new ShelfPlacement { ShelfId = "second" }, new ShelfPlacement { ShelfId = "unknown", Levels = new List<int> { 2 } } });
 
-        Assert.Equal("b6, C1", Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).LocationText);
+        Assert.Equal("b6, C1-1, C1-3", Assert.Single(await store.GetVariantsAsync(new List<string> { variantId })).LocationText);
     }
 
     [Fact]

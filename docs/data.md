@@ -81,9 +81,10 @@ At startup, shelver creates four definitions in the store if they are missing:
 - **Levels field:** a variant metafield holding JSON that maps a Shelf entry's ID to
   the variant's levels on that shelf, for example `{"gid://shopify/Metaobject/123": [1, 3]}`.
   Owned like the location field. Levels are numbered from 1 at the bottom.
-- **Printable location field:** a variant metafield, `shelver.location`, holding the names of
-  the variant's shelves as text in name order, for example `B6, C1`. Other apps cannot read
-  app-owned data
+- **Printable location field:** a variant metafield, `shelver.location`, holding the
+  variant's shelves as text in name order, each with its levels, for example
+  `B6-2, B6-3, C1`. A shelf the variant is unplaced on shows its name alone. Other apps
+  cannot read app-owned data
   ([Shopify changelog](https://shopify.dev/changelog/posts/public-access-for-app-owned-metafields-and-metaobjects-is-now-disabled)),
   so this is what packing slip apps print. The merchant owns it, so staff can edit it, but
   shelver overwrites it at its next write to the variant. A variant on no shelf has no value.
