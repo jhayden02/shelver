@@ -1,17 +1,19 @@
-// This makes the walls and doors in the building editor interactive. Every position is in the
+// This makes the walls, doors, and shelves in the building editor interactive. Every position is in the
 // floor's own coordinates, in whole millimeters, the same units as the floor's SVG view box.
 // Drags are saved when they end; if the server refuses one, what moved goes back where it was.
-// Other changes reload the page, which keeps the same wall or door selected.
+// Other changes reload the page, which keeps the same wall, door, or shelf selected.
 (function () {
     "use strict";
 
     const svgNamespace = "http://www.w3.org/2000/svg";
     const selectionKey = "building-editor-selection";
 
-    // Positions snap to a 6-inch grid, or to another wall's end or the floor's edge when one is
-    // within this many screen pixels.
+    // Positions snap to a 6-inch grid, or to an edge, such as another wall's end or the floor's
+    // edge, when one is within this many screen pixels. Lengths are shown in feet.
     const gridMm = 152.4;
     const snapPixels = 10;
+    const millimetersPerFoot = 304.8;
+    const halfWallThicknessMm = 75;
 
     const editor = document.getElementById("building-editor");
     if (editor === null) {
@@ -22,6 +24,9 @@
     const message = document.getElementById("editor-message");
     const wallActions = document.getElementById("wall-actions");
     const doorActions = document.getElementById("door-actions");
+    const shelfActions = document.getElementById("shelf-actions");
+    const addShelfForm = document.getElementById("add-shelf-form");
+    const editShelfForm = document.getElementById("edit-shelf-form");
     const token = document.querySelector("input[name='__RequestVerificationToken']").value;
     const floorBox = svg.viewBox.baseVal;
 
@@ -29,7 +34,7 @@
     const handles = document.createElementNS(svgNamespace, "g");
     svg.appendChild(handles);
 
-    // The selection is null, or a wall or door: { type: "wall" or "door", id }.
+    // The selection is null, or a wall, door, or shelf: { type: "wall", "door", or "shelf", id }.
     let selection = null;
     let drag = null;
 
@@ -45,6 +50,20 @@
 
     function findDoor(doorId) {
         return svg.querySelector(`.door[data-door-id='${doorId}']`);
+    }
+
+    function findShelf(shelfId) {
+        return svg.querySelector(`.shelf[data-shelf-id='${shelfId}']`);
+    }
+
+    function writeShelfPosition(shelf, left, top) {
+        shelf.dataset.left = left;
+        shelf.dataset.top = top;
+        shelf.setAttribute("transform", `translate(${left} ${top})`);
+    }
+
+    function toFeet(millimeters) {
+        return Math.round(Number(millimeters) / millimetersPerFoot * 100) / 100;
     }
 
     // This redraws the wall, its grab line, and its doors, which are drawn from the wall's
@@ -93,8 +112,12 @@
         for (const door of svg.querySelectorAll(".door")) {
             door.classList.toggle("selected", type === "door" && door.dataset.doorId === id);
         }
+        for (const shelf of svg.querySelectorAll(".shelf")) {
+            shelf.classList.toggle("selected", type === "shelf" && shelf.dataset.shelfId === id);
+        }
         wallActions.hidden = type !== "wall";
         doorActions.hidden = type !== "door";
+        shelfActions.hidden = type !== "shelf";
         handles.replaceChildren();
         if (type === "wall") {
             drawHandles(readWall(id));
@@ -104,6 +127,13 @@
             const isDouble = findDoor(id).dataset.kind === "Double";
             doorActions.querySelector("[data-action='hinge']").disabled = isDouble;
             doorActions.querySelector("[data-action='kind']").textContent = isDouble ? "Make single" : "Make double";
+        }
+        if (type === "shelf") {
+            const shelf = findShelf(id);
+            editShelfForm.elements.Name.value = shelf.dataset.name;
+            editShelfForm.elements.WidthFeet.value = toFeet(shelf.dataset.width);
+            editShelfForm.elements.DepthFeet.value = toFeet(shelf.dataset.depth);
+            editShelfForm.elements.LevelCount.value = shelf.dataset.levels;
         }
     }
 
@@ -135,6 +165,25 @@
             }
         }
         return nearest;
+    }
+
+    // These are the x or y coordinates a dragged shelf's edges can snap to: the floor's edges,
+    // the faces and ends of every wall, and the edges of every other shelf.
+    function shelfSnapTargets(shelfId, axis) {
+        const targets = axis === "x" ? [floorBox.x, floorBox.x + floorBox.width] : [floorBox.y, floorBox.y + floorBox.height];
+        for (const line of svg.querySelectorAll(".wall")) {
+            const wall = readWall(line.dataset.wallId);
+            const low = axis === "x" ? Math.min(wall.startX, wall.endX) : Math.min(wall.startY, wall.endY);
+            const high = axis === "x" ? Math.max(wall.startX, wall.endX) : Math.max(wall.startY, wall.endY);
+            targets.push(low - halfWallThicknessMm, high + halfWallThicknessMm);
+        }
+        for (const shelf of svg.querySelectorAll(".shelf")) {
+            if (shelf.dataset.shelfId !== shelfId) {
+                const low = Number(axis === "x" ? shelf.dataset.left : shelf.dataset.top);
+                targets.push(low, low + Number(axis === "x" ? shelf.dataset.footprintWidth : shelf.dataset.footprintHeight));
+            }
+        }
+        return targets;
     }
 
     function snapToGrid(value) {
@@ -181,6 +230,16 @@
         return end === "start" ? { startX: x, startY: y, endX: fixedX, endY: fixedY } : { startX: fixedX, startY: fixedY, endX: x, endY: y };
     }
 
+    // A dragged shelf keeps its size. On each axis, whichever edge is nearer a target snaps to
+    // it; otherwise its top-left corner snaps to the grid. The shelf is kept on the floor.
+    function moveShelf(shelfDrag, point) {
+        const width = Number(shelfDrag.shelf.dataset.footprintWidth);
+        const height = Number(shelfDrag.shelf.dataset.footprintHeight);
+        const left = snapAxis(point.x - shelfDrag.grabX, width, shelfSnapTargets(shelfDrag.shelf.dataset.shelfId, "x"));
+        const top = snapAxis(point.y - shelfDrag.grabY, height, shelfSnapTargets(shelfDrag.shelf.dataset.shelfId, "y"));
+        return { left: clamp(left, floorBox.x, floorBox.x + floorBox.width - width), top: clamp(top, floorBox.y, floorBox.y + floorBox.height - height) };
+    }
+
     function wallLength(wall) {
         return Math.abs(wall.endX - wall.startX) + Math.abs(wall.endY - wall.startY);
     }
@@ -197,8 +256,8 @@
         return clamp(snapToGrid(distanceAlongWall(doorDrag.wall, point) - doorDrag.grabOffset), halfWidth, wallLength(doorDrag.wall) - halfWidth);
     }
 
-    // This sends a change and returns true when it was saved. A refusal's reason, or a failure,
-    // is shown beside the floor.
+    // This sends a change and returns the response when it was saved, or null when it was not.
+    // The reason it was not saved, or a failure, is shown beside the floor.
     async function send(url, fields) {
         const form = new FormData();
         form.append("__RequestVerificationToken", token);
@@ -209,13 +268,13 @@
             const response = await fetch(url, { method: "POST", body: form });
             if (response.ok) {
                 message.textContent = "";
-                return true;
+                return response;
             }
-            message.textContent = response.status === 400 ? await response.text() : "The change could not be saved.";
+            message.textContent = (await response.text()) || "The change could not be saved.";
         } catch {
             message.textContent = "The change could not be saved. Check the connection and try again.";
         }
-        return false;
+        return null;
     }
 
     // The page is reloaded to draw the change, with the given wall or door selected again.
@@ -229,7 +288,13 @@
             return;
         }
         const id = selection.id;
-        if (selection.type === "wall") {
+        if (selection.type === "shelf") {
+            if (action === "rotate" && await send(urls.rotateShelfUrl, { shelfId: id })) {
+                reloadSelecting("shelf", id);
+            } else if (action === "delete" && confirm(`Delete shelf ${findShelf(id).dataset.name}? Any variants on it are taken off it.`) && await send(urls.deleteShelfUrl, { shelfId: id })) {
+                reloadSelecting(null, null);
+            }
+        } else if (selection.type === "wall") {
             if (action === "add-door" && await send(urls.addDoorUrl, { wallId: id })) {
                 reloadSelecting("wall", id);
             } else if (action === "delete" && await send(urls.deleteWallUrl, { wallId: id })) {
@@ -244,16 +309,38 @@
         }
     }
 
-    for (const button of document.querySelectorAll("#wall-actions [data-action], #door-actions [data-action]")) {
+    for (const button of document.querySelectorAll("#wall-actions [data-action], #door-actions [data-action], #shelf-actions [data-action]")) {
         button.addEventListener("click", () => runAction(button.dataset.action));
     }
 
+    addShelfForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const response = await send(urls.addShelfUrl, Object.fromEntries(new FormData(addShelfForm)));
+        if (response !== null) {
+            reloadSelecting("shelf", String(await response.json()));
+        }
+    });
+
+    editShelfForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const id = selection.id;
+        if (await send(urls.editShelfUrl, { ...Object.fromEntries(new FormData(editShelfForm)), shelfId: id })) {
+            reloadSelecting("shelf", id);
+        }
+    });
+
     svg.addEventListener("pointerdown", (event) => {
         const target = event.target;
+        const shelf = target.closest(".shelf");
         const door = target.closest(".door");
         const point = toFloorPoint(event);
         if (target.classList.contains("wall-handle")) {
             drag = { type: "wall", wallId: selection.id, end: target.dataset.end, original: readWall(selection.id) };
+        } else if (shelf !== null) {
+            select("shelf", shelf.dataset.shelfId);
+            const left = Number(shelf.dataset.left);
+            const top = Number(shelf.dataset.top);
+            drag = { type: "shelf", shelf: shelf, original: { left: left, top: top }, grabX: point.x - left, grabY: point.y - top };
         } else if (door !== null) {
             select("door", door.dataset.doorId);
             const wall = readWall(door.dataset.wallId);
@@ -276,7 +363,10 @@
             return;
         }
         const point = toFloorPoint(event);
-        if (drag.type === "door") {
+        if (drag.type === "shelf") {
+            const position = moveShelf(drag, point);
+            writeShelfPosition(drag.shelf, position.left, position.top);
+        } else if (drag.type === "door") {
             writeDoorOffset(drag.door, slideDoor(drag, point));
         } else if (drag.end === null) {
             writeWall(drag.wallId, moveWall(drag.original, { x: point.x - drag.grabX, y: point.y - drag.grabY }, drag.wallId));
@@ -291,6 +381,15 @@
         }
         const finished = drag;
         drag = null;
+        if (finished.type === "shelf") {
+            const left = Number(finished.shelf.dataset.left);
+            const top = Number(finished.shelf.dataset.top);
+            const moved = left !== finished.original.left || top !== finished.original.top;
+            if (moved && !await send(urls.moveShelfUrl, { shelfId: finished.shelf.dataset.shelfId, leftMm: left, topMm: top })) {
+                writeShelfPosition(finished.shelf, finished.original.left, finished.original.top);
+            }
+            return;
+        }
         if (finished.type === "door") {
             const offset = Number(finished.door.dataset.offset);
             if (offset !== finished.original && !await send(urls.moveDoorUrl, { doorId: finished.door.dataset.doorId, offsetMm: offset })) {
@@ -311,7 +410,9 @@
         if (drag === null) {
             return;
         }
-        if (drag.type === "door") {
+        if (drag.type === "shelf") {
+            writeShelfPosition(drag.shelf, drag.original.left, drag.original.top);
+        } else if (drag.type === "door") {
             writeDoorOffset(drag.door, drag.original);
         } else {
             writeWall(drag.wallId, drag.original);
@@ -328,7 +429,7 @@
         }
     });
 
-    // After a reload, the wall or door that was selected is selected again if it still exists.
+    // After a reload, whatever was selected is selected again if it still exists.
     const saved = JSON.parse(sessionStorage.getItem(selectionKey));
     sessionStorage.removeItem(selectionKey);
     if (saved !== null && svg.querySelector(`[data-${saved.type}-id='${saved.id}']`) !== null) {

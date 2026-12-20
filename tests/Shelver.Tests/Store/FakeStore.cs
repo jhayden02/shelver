@@ -32,6 +32,19 @@ public class FakeStore : IStore
     private readonly List<ShelfEntry> _shelves = new List<ShelfEntry>();
     private int _nextId = 1;
 
+    // When set, every shelf entry change is refused with this message, the way Shopify refuses
+    // a change.
+    public string? RefuseShelfChangesWith { get; set; }
+
+    // This returns copies of the shelf entries, so tests can check them.
+    public List<ShelfEntry> GetShelfEntries()
+    {
+        lock (_lock)
+        {
+            return _shelves.Select((ShelfEntry shelf) => new ShelfEntry { Id = shelf.Id, Name = shelf.Name, LevelCount = shelf.LevelCount }).ToList();
+        }
+    }
+
     public string AddVariant(string productTitle, string variantTitle = "Default Title", string sku = "")
     {
         lock (_lock)
@@ -95,6 +108,7 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
+            ThrowIfRefusing();
             string id = $"gid://shopify/Metaobject/{_nextId++}";
             _shelves.Add(new ShelfEntry { Id = id, Name = entry.Name, LevelCount = entry.LevelCount });
             return Task.FromResult(id);
@@ -105,6 +119,7 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
+            ThrowIfRefusing();
             foreach (ShelfEntry entry in entries)
             {
                 ShelfEntry shelf = _shelves.Single((ShelfEntry candidate) => candidate.Id == entry.Id);
@@ -120,12 +135,21 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
+            ThrowIfRefusing();
             _shelves.RemoveAll((ShelfEntry shelf) => shelf.Id == shelfId);
             foreach (StoreVariant variant in _variants)
             {
                 variant.Shelves.RemoveAll((ShelfPlacement shelf) => shelf.ShelfId == shelfId);
             }
             return Task.CompletedTask;
+        }
+    }
+
+    private void ThrowIfRefusing()
+    {
+        if (RefuseShelfChangesWith != null)
+        {
+            throw new InvalidOperationException(RefuseShelfChangesWith);
         }
     }
 

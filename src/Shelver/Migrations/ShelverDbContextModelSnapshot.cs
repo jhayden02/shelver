@@ -213,6 +213,52 @@ namespace Shelver.Migrations
                     b.ToTable("Floors");
                 });
 
+            modelBuilder.Entity("Shelver.Models.Shelf", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DepthMm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FloorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LeftMm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LevelCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("RotationDegrees")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StoreEntryId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TopMm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WidthMm")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FloorId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Shelves");
+                });
+
             modelBuilder.Entity("Shelver.Models.ShelverUser", b =>
                 {
                     b.Property<string>("Id")
@@ -377,6 +423,15 @@ namespace Shelver.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Shelver.Models.Shelf", b =>
+                {
+                    b.HasOne("Shelver.Models.Floor", null)
+                        .WithMany("Shelves")
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shelver.Models.Wall", b =>
                 {
                     b.HasOne("Shelver.Models.Floor", null)
@@ -393,6 +448,8 @@ namespace Shelver.Migrations
 
             modelBuilder.Entity("Shelver.Models.Floor", b =>
                 {
+                    b.Navigation("Shelves");
+
                     b.Navigation("Walls");
                 });
 

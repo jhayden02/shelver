@@ -116,7 +116,7 @@ public class BuildingsPageTests
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("Some walls would be outside floor 1. Move them first.", body);
+        Assert.Contains("A wall must lie within floor 1.", body);
         Assert.Equal(19964, (await LoadOnlyBuildingAsync(factory)).Floors.Single().WidthMm);
     }
 

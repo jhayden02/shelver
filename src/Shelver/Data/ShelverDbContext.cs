@@ -35,4 +35,14 @@ public class ShelverDbContext : IdentityDbContext<ShelverUser>
     public DbSet<Floor> Floors => Set<Floor>();
     public DbSet<Wall> Walls => Set<Wall>();
     public DbSet<Door> Doors => Set<Door>();
+    public DbSet<Shelf> Shelves => Set<Shelf>();
+
+    // Shelf names are unique across every building, ignoring case, so B6 and b6 cannot both
+    // exist.
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<Shelf>().Property((Shelf shelf) => shelf.Name).UseCollation("NOCASE");
+        builder.Entity<Shelf>().HasIndex((Shelf shelf) => shelf.Name).IsUnique();
+    }
 }

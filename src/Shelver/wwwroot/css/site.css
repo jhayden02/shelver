@@ -189,6 +189,7 @@ body {
 .building-empty {
   --building-background: var(--color-surface);
   --building-line: #333333;
+  --building-shelf: #e6e6e6;
   background-color: var(--building-background);
   border: 1px solid var(--color-border-subtle);
 }
@@ -247,6 +248,37 @@ body {
 }
 
 .building .door.selected .door-swing {
+  stroke: var(--color-link);
+}
+
+/* Shelf outlines are sized in screen pixels, so they read the same at any zoom. The name
+   ignores the pointer, so it never gets in the way of grabbing its shelf. */
+.building .shelf {
+  cursor: move;
+}
+
+.building .shelf-body {
+  fill: var(--building-shelf);
+  stroke: var(--building-line);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.building .shelf-front {
+  stroke: var(--building-line);
+  stroke-width: 4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.building .shelf-name {
+  fill: var(--building-line);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.building .shelf.selected .shelf-body,
+.building .shelf.selected .shelf-front {
   stroke: var(--color-link);
 }
 

@@ -33,10 +33,18 @@ public class Floor
     public int WidthMm { get; set; }
     public int HeightMm { get; set; }
     public List<Wall> Walls { get; set; } = new List<Wall>();
+    public List<Shelf> Shelves { get; set; } = new List<Shelf>();
 
     // Points on the floor's edge count as inside, so a wall can run along it.
     public bool Contains(int x, int y)
     {
         return x >= 0 && x <= WidthMm && y >= 0 && y <= HeightMm;
+    }
+
+    // This returns why anything on the floor breaks a rule, or null when nothing does. Every
+    // change in the editor is checked this way before it is saved.
+    public string? FindProblem()
+    {
+        return Walls.Select((Wall wall) => wall.FindProblem(this)).Concat(Shelves.Select((Shelf shelf) => shelf.FindProblem(this))).FirstOrDefault((string? problem) => problem != null);
     }
 }

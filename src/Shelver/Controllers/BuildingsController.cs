@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Shelver.Data;
 using Shelver.Models;
+using Shelver.Store;
 
 namespace Shelver.Controllers;
 
@@ -30,10 +31,12 @@ namespace Shelver.Controllers;
 public class BuildingsController : Controller
 {
     private readonly ShelverDbContext _database;
+    private readonly IStore _store;
 
-    public BuildingsController(ShelverDbContext database)
+    public BuildingsController(ShelverDbContext database, IStore store)
     {
         _database = database;
+        _store = store;
     }
 
     public async Task<IActionResult> Index()
@@ -97,17 +100,21 @@ public class BuildingsController : Controller
             return View(nameof(Edit), editor);
         }
 
-        // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
-        // The new size is checked on a copy, so a refused change leaves the drawn floor as saved.
-        Floor resized = new Floor { Number = floor, WidthMm = LengthUnits.FeetToMillimeters(floorForm.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(floorForm.HeightFeet!.Value) };
-        if (editor.Floor.Walls.Any((Wall wall) => !resized.Contains(wall.StartX, wall.StartY) || !resized.Contains(wall.EndX, wall.EndY)))
+        // Validation guarantees the numbers are present, so the null-forgiving reads are safe. A
+        // refused size is put back, so the page draws the floor as saved.
+        int savedWidthMm = editor.Floor.WidthMm;
+        int savedHeightMm = editor.Floor.HeightMm;
+        editor.Floor.WidthMm = LengthUnits.FeetToMillimeters(floorForm.WidthFeet!.Value);
+        editor.Floor.HeightMm = LengthUnits.FeetToMillimeters(floorForm.HeightFeet!.Value);
+        string? problem = editor.Floor.FindProblem();
+        if (problem != null)
         {
-            ModelState.AddModelError("", $"Some walls would be outside floor {floor}. Move them first.");
+            editor.Floor.WidthMm = savedWidthMm;
+            editor.Floor.HeightMm = savedHeightMm;
+            ModelState.AddModelError("", problem);
             editor.FloorForm = floorForm;
             return View(nameof(Edit), editor);
         }
-        editor.Floor.WidthMm = resized.WidthMm;
-        editor.Floor.HeightMm = resized.HeightMm;
         await _database.SaveChangesAsync();
 
         return RedirectToAction(nameof(Edit), new { id, floor });
@@ -146,7 +153,7 @@ public class BuildingsController : Controller
         wall.StartY = startY;
         wall.EndX = endX;
         wall.EndY = endY;
-        return await SaveIfAllowedAsync(wall, editor.Floor);
+        return await SaveIfAllowedAsync(editor.Floor);
     }
 
     // The database deletes the wall's doors with it.
@@ -178,7 +185,7 @@ public class BuildingsController : Controller
             return NotFound();
         }
         wall.Doors.Add(new Door { OffsetMm = wall.LengthMm / 2 });
-        return await SaveIfAllowedAsync(wall, editor.Floor);
+        return await SaveIfAllowedAsync(editor.Floor);
     }
 
     // The editor's script calls this when a door's drag ends.
@@ -193,7 +200,7 @@ public class BuildingsController : Controller
             return NotFound();
         }
         wall.Doors.Single((Door door) => door.Id == doorId).OffsetMm = offsetMm;
-        return await SaveIfAllowedAsync(wall, editor.Floor);
+        return await SaveIfAllowedAsync(editor.Floor);
     }
 
     // The change is "swing" to flip the side the door opens toward, "hinge" to move a single
@@ -223,7 +230,7 @@ public class BuildingsController : Controller
             default:
                 return BadRequest($"\"{change}\" is not a door change.");
         }
-        return await SaveIfAllowedAsync(wall, editor.Floor);
+        return await SaveIfAllowedAsync(editor.Floor);
     }
 
     [HttpPost]
@@ -242,11 +249,186 @@ public class BuildingsController : Controller
         return NoContent();
     }
 
-    // The editor's script shows a refusal's reason and puts things back as they were. Nothing
-    // is saved unless the wall and its doors break no rule.
-    private async Task<IActionResult> SaveIfAllowedAsync(Wall wall, Floor floor)
+    // A new shelf is placed in the middle of the floor. Its store entry is created first, so the
+    // shelf is saved only with an entry, and the entry is deleted again if the save fails.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddShelf(int id, int floor, ShelfFormViewModel shelfForm)
     {
-        string? problem = wall.FindProblem(floor);
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        if (editor == null)
+        {
+            return NotFound();
+        }
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(FirstFormError());
+        }
+        Shelf shelf = new Shelf();
+        ApplyShelfForm(shelf, shelfForm);
+        shelf.LeftMm = (editor.Floor.WidthMm - shelf.WidthMm) / 2;
+        shelf.TopMm = (editor.Floor.HeightMm - shelf.DepthMm) / 2;
+        editor.Floor.Shelves.Add(shelf);
+        string? problem = await FindNameProblemAsync(shelf) ?? editor.Floor.FindProblem();
+        if (problem != null)
+        {
+            return BadRequest(problem);
+        }
+
+        try
+        {
+            shelf.StoreEntryId = await _store.CreateShelfAsync(new ShelfEntry { Name = shelf.Name, LevelCount = shelf.LevelCount });
+        }
+        catch (Exception exception) when (IsStoreFailure(exception))
+        {
+            return StoreRefused(exception);
+        }
+        try
+        {
+            await _database.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await _store.DeleteShelfAsync(shelf.StoreEntryId);
+            throw;
+        }
+
+        return Ok(shelf.Id);
+    }
+
+    // The editor's script calls this when a shelf's drag ends.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MoveShelf(int id, int floor, int shelfId, int leftMm, int topMm)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Shelf? shelf = editor?.Floor.Shelves.SingleOrDefault((Shelf candidate) => candidate.Id == shelfId);
+        if (editor == null || shelf == null)
+        {
+            return NotFound();
+        }
+        shelf.LeftMm = leftMm;
+        shelf.TopMm = topMm;
+        return await SaveIfAllowedAsync(editor.Floor);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RotateShelf(int id, int floor, int shelfId)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Shelf? shelf = editor?.Floor.Shelves.SingleOrDefault((Shelf candidate) => candidate.Id == shelfId);
+        if (editor == null || shelf == null)
+        {
+            return NotFound();
+        }
+        shelf.Rotate();
+        return await SaveIfAllowedAsync(editor.Floor);
+    }
+
+    // A new size keeps the shelf's top-left corner. A new name or level count is written to
+    // the shelf's store entry first, and nothing is saved if the store refuses it.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditShelf(int id, int floor, int shelfId, ShelfFormViewModel shelfForm)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Shelf? shelf = editor?.Floor.Shelves.SingleOrDefault((Shelf candidate) => candidate.Id == shelfId);
+        if (editor == null || shelf == null)
+        {
+            return NotFound();
+        }
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(FirstFormError());
+        }
+        string savedName = shelf.Name;
+        int savedLevelCount = shelf.LevelCount;
+        ApplyShelfForm(shelf, shelfForm);
+        string? problem = await FindNameProblemAsync(shelf) ?? editor.Floor.FindProblem();
+        if (problem != null)
+        {
+            return BadRequest(problem);
+        }
+
+        if (shelf.Name != savedName || shelf.LevelCount != savedLevelCount)
+        {
+            try
+            {
+                await _store.UpdateShelvesAsync(new List<ShelfEntry> { new ShelfEntry { Id = shelf.StoreEntryId, Name = shelf.Name, LevelCount = shelf.LevelCount } });
+            }
+            catch (Exception exception) when (IsStoreFailure(exception))
+            {
+                return StoreRefused(exception);
+            }
+        }
+        await _database.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    // The store entry is deleted first, which also takes the shelf off every variant, so a
+    // failure can never leave variants on a shelf that shelver no longer has.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteShelf(int id, int floor, int shelfId)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        Shelf? shelf = editor?.Floor.Shelves.SingleOrDefault((Shelf candidate) => candidate.Id == shelfId);
+        if (editor == null || shelf == null)
+        {
+            return NotFound();
+        }
+        try
+        {
+            await _store.DeleteShelfAsync(shelf.StoreEntryId);
+        }
+        catch (Exception exception) when (IsStoreFailure(exception))
+        {
+            return StoreRefused(exception);
+        }
+        _database.Shelves.Remove(shelf);
+        await _database.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
+    private static void ApplyShelfForm(Shelf shelf, ShelfFormViewModel shelfForm)
+    {
+        shelf.Name = shelfForm.Name.Trim();
+        shelf.WidthMm = LengthUnits.FeetToMillimeters(shelfForm.WidthFeet!.Value);
+        shelf.DepthMm = LengthUnits.FeetToMillimeters(shelfForm.DepthFeet!.Value);
+        shelf.LevelCount = shelfForm.LevelCount!.Value;
+    }
+
+    // Names are compared by the database, which ignores case for shelf names.
+    private async Task<string?> FindNameProblemAsync(Shelf shelf)
+    {
+        bool isTaken = await _database.Shelves.AnyAsync((Shelf other) => other.Id != shelf.Id && other.Name == shelf.Name);
+        return isTaken ? $"Another shelf is already named {shelf.Name}." : null;
+    }
+
+    private string FirstFormError()
+    {
+        return ModelState.Values.SelectMany((Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry entry) => entry.Errors).First().ErrorMessage;
+    }
+
+    private static bool IsStoreFailure(Exception exception)
+    {
+        return exception is HttpRequestException || exception is TaskCanceledException || exception is InvalidOperationException;
+    }
+
+    private ObjectResult StoreRefused(Exception exception)
+    {
+        return StatusCode(StatusCodes.Status502BadGateway, $"The store did not save the change, so nothing was changed. {exception.Message}");
+    }
+
+    // The editor's script shows a refusal's reason and puts things back as they were. Nothing
+    // is saved unless everything on the floor breaks no rule.
+    private async Task<IActionResult> SaveIfAllowedAsync(Floor floor)
+    {
+        string? problem = floor.FindProblem();
         if (problem != null)
         {
             return BadRequest(problem);
@@ -263,6 +445,8 @@ public class BuildingsController : Controller
             .Include((Building candidate) => candidate.Floors.OrderBy((Floor floor) => floor.Number))
             .ThenInclude((Floor floor) => floor.Walls)
             .ThenInclude((Wall wall) => wall.Doors)
+            .Include((Building candidate) => candidate.Floors)
+            .ThenInclude((Floor floor) => floor.Shelves)
             .SingleOrDefaultAsync((Building candidate) => candidate.Id == id);
         Floor? selectedFloor = building?.Floors.SingleOrDefault((Floor floor) => floor.Number == floorNumber);
         if (building == null || selectedFloor == null)
