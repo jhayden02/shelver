@@ -20,9 +20,8 @@
 
 namespace Shelver.Models;
 
-// A floor is a rectangle placed in its building's shared coordinates by its offset, so a point
-// on one floor is directly above the same point on the floor below. Everything drawn on a
-// floor uses the same shared coordinates, so changing the offset moves nothing on the floor.
+// A floor is a rectangle with its own coordinates: whole millimeters from its top-left corner,
+// with y increasing downward to match SVG. Everything drawn on the floor uses them.
 public class Floor
 {
     public int Id { get; set; }
@@ -33,13 +32,11 @@ public class Floor
 
     public int WidthMm { get; set; }
     public int HeightMm { get; set; }
-    public int OffsetXMm { get; set; }
-    public int OffsetYMm { get; set; }
     public List<Wall> Walls { get; set; } = new List<Wall>();
 
     // Points on the floor's edge count as inside, so a wall can run along it.
     public bool Contains(int x, int y)
     {
-        return x >= OffsetXMm && x <= OffsetXMm + WidthMm && y >= OffsetYMm && y <= OffsetYMm + HeightMm;
+        return x >= 0 && x <= WidthMm && y >= 0 && y <= HeightMm;
     }
 }

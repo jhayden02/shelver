@@ -22,7 +22,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Shelver.Models;
 
-// The size and offset form for one floor, in decimal feet. Like the create form, the numbers
+// The size form for one floor, in decimal feet. Like the create form, the numbers
 // are nullable so a blank field reports "required" instead of silently becoming 0.
 public class EditFloorViewModel
 {
@@ -36,22 +36,12 @@ public class EditFloorViewModel
     [Display(Name = "Height (ft)")]
     public decimal? HeightFeet { get; set; }
 
-    [Required]
-    [Range(typeof(decimal), "0", "3000")]
-    [Display(Name = "Offset right (ft)")]
-    public decimal? OffsetXFeet { get; set; }
-
-    [Required]
-    [Range(typeof(decimal), "0", "3000")]
-    [Display(Name = "Offset down (ft)")]
-    public decimal? OffsetYFeet { get; set; }
-
     // Feet are rounded to two decimals so the fields stay readable. A value typed with at most
     // two decimals is stored within half a millimeter, far less than 0.005 ft, so it rounds
     // back to exactly what was typed.
     public static EditFloorViewModel FromFloor(Floor floor)
     {
-        return new EditFloorViewModel { WidthFeet = ToShownFeet(floor.WidthMm), HeightFeet = ToShownFeet(floor.HeightMm), OffsetXFeet = ToShownFeet(floor.OffsetXMm), OffsetYFeet = ToShownFeet(floor.OffsetYMm) };
+        return new EditFloorViewModel { WidthFeet = ToShownFeet(floor.WidthMm), HeightFeet = ToShownFeet(floor.HeightMm) };
     }
 
     private static decimal ToShownFeet(int millimeters)

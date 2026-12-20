@@ -46,8 +46,6 @@ public class BuildingsPageTests
         {
             Assert.Equal(19964, floor.WidthMm);
             Assert.Equal(12192, floor.HeightMm);
-            Assert.Equal(0, floor.OffsetXMm);
-            Assert.Equal(0, floor.OffsetYMm);
         });
     }
 
@@ -69,14 +67,14 @@ public class BuildingsPageTests
     }
 
     [Fact]
-    public async Task PostEditFloor_ValidForm_SavesSizeAndOffsetOfThatFloorOnly()
+    public async Task PostEditFloor_ValidForm_SavesSizeOfThatFloorOnly()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
         Building building = await LoadOnlyBuildingAsync(factory);
 
-        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 2, "30", "20", "10", "5");
+        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 2, "30", "20");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal($"/Buildings/Edit/{building.Id}?floor=2", response.Headers.Location?.OriginalString);
@@ -86,8 +84,6 @@ public class BuildingsPageTests
         Assert.Equal(19964, firstFloor.WidthMm);
         Assert.Equal(9144, secondFloor.WidthMm);
         Assert.Equal(6096, secondFloor.HeightMm);
-        Assert.Equal(3048, secondFloor.OffsetXMm);
-        Assert.Equal(1524, secondFloor.OffsetYMm);
     }
 
     [Fact]
@@ -98,7 +94,7 @@ public class BuildingsPageTests
         await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
         Building building = await LoadOnlyBuildingAsync(factory);
 
-        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 1, "0", "20", "0", "0");
+        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 1, "0", "20");
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -116,7 +112,7 @@ public class BuildingsPageTests
         Building building = await LoadOnlyBuildingAsync(factory);
         await AddWallAsync(factory, 0, 6000, 15000, 6000);
 
-        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 1, "30", "40", "0", "0");
+        HttpResponseMessage response = await PostEditFloorAsync(client, building.Id, 1, "30", "40");
         string body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -262,14 +258,12 @@ public class BuildingsPageTests
 
     // The fields carry the FloorForm prefix because the editor page names them through its
     // FloorForm property.
-    private static async Task<HttpResponseMessage> PostEditFloorAsync(HttpClient client, int buildingId, int floorNumber, string widthFeet, string heightFeet, string offsetXFeet, string offsetYFeet)
+    private static async Task<HttpResponseMessage> PostEditFloorAsync(HttpClient client, int buildingId, int floorNumber, string widthFeet, string heightFeet)
     {
         Dictionary<string, string> fields = new Dictionary<string, string>
         {
             ["FloorForm.WidthFeet"] = widthFeet,
-            ["FloorForm.HeightFeet"] = heightFeet,
-            ["FloorForm.OffsetXFeet"] = offsetXFeet,
-            ["FloorForm.OffsetYFeet"] = offsetYFeet
+            ["FloorForm.HeightFeet"] = heightFeet
         };
         return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor={floorNumber}", $"/Buildings/EditFloor/{buildingId}?floor={floorNumber}", fields);
     }

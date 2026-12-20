@@ -1,5 +1,5 @@
-// This makes the walls in the building editor draggable. Every position is in the building's
-// shared coordinates, in whole millimeters, the same units as the floor's SVG view box. Each
+// This makes the walls in the building editor draggable. Every position is in the floor's own
+// coordinates, in whole millimeters, the same units as the floor's SVG view box. Each
 // drag is saved when it ends; if the server refuses it, the wall goes back where it was.
 (function () {
     "use strict";

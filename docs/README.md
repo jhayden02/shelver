@@ -31,9 +31,7 @@ store does not have and also enforces a certain way of interacting with the inve
 - **Building:** a named site such as "Main Office" or "Warehouse," created and saved as a
   whole, used only for organization.
 - **Floor:** one level of a building, numbered 1, 2, 3 upward. Each floor has its own size,
-  structure, and shelves. All floors of a building share one coordinate system, so a point on
-  one floor is directly above or below the same point on the others; a smaller floor, such as
-  a mezzanine, is positioned by an offset within it.
+  structure, and shelves.
 - **Structure:** a floor's walls and doors.
 - **Shelf:** one physical shelving unit on a floor, with a permanent ID assigned by shelver and
   a copy of its details in the store as a Shelf entry. It has a width, a depth, a front, a

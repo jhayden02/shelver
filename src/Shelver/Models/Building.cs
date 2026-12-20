@@ -20,8 +20,6 @@
 
 namespace Shelver.Models;
 
-// A building's floors share one coordinate system: whole millimeters from its origin, with y
-// increasing downward to match SVG.
 public class Building
 {
     public int Id { get; set; }

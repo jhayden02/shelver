@@ -200,12 +200,6 @@ namespace Shelver.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("OffsetXMm")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("OffsetYMm")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("WidthMm")
                         .HasColumnType("INTEGER");
 

@@ -57,7 +57,7 @@ public class BuildingsController : Controller
         }
 
         // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
-        // Every floor starts with floor 1's size and no offset.
+        // Every floor starts with floor 1's size.
         Building building = new Building { Name = form.Name.Trim() };
         for (int number = 1; number <= form.FloorCount!.Value; number++)
         {
@@ -99,7 +99,7 @@ public class BuildingsController : Controller
 
         // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
         // The new size is checked on a copy, so a refused change leaves the drawn floor as saved.
-        Floor resized = new Floor { Number = floor, WidthMm = LengthUnits.FeetToMillimeters(floorForm.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(floorForm.HeightFeet!.Value), OffsetXMm = LengthUnits.FeetToMillimeters(floorForm.OffsetXFeet!.Value), OffsetYMm = LengthUnits.FeetToMillimeters(floorForm.OffsetYFeet!.Value) };
+        Floor resized = new Floor { Number = floor, WidthMm = LengthUnits.FeetToMillimeters(floorForm.WidthFeet!.Value), HeightMm = LengthUnits.FeetToMillimeters(floorForm.HeightFeet!.Value) };
         if (editor.Floor.Walls.Any((Wall wall) => !resized.Contains(wall.StartX, wall.StartY) || !resized.Contains(wall.EndX, wall.EndY)))
         {
             ModelState.AddModelError("", $"Some walls would be outside floor {floor}. Move them first.");
@@ -108,8 +108,6 @@ public class BuildingsController : Controller
         }
         editor.Floor.WidthMm = resized.WidthMm;
         editor.Floor.HeightMm = resized.HeightMm;
-        editor.Floor.OffsetXMm = resized.OffsetXMm;
-        editor.Floor.OffsetYMm = resized.OffsetYMm;
         await _database.SaveChangesAsync();
 
         return RedirectToAction(nameof(Edit), new { id, floor });
@@ -126,8 +124,8 @@ public class BuildingsController : Controller
             return NotFound();
         }
         Floor selectedFloor = editor.Floor;
-        int y = selectedFloor.OffsetYMm + selectedFloor.HeightMm / 2;
-        selectedFloor.Walls.Add(new Wall { StartX = selectedFloor.OffsetXMm + selectedFloor.WidthMm / 4, StartY = y, EndX = selectedFloor.OffsetXMm + selectedFloor.WidthMm * 3 / 4, EndY = y });
+        int y = selectedFloor.HeightMm / 2;
+        selectedFloor.Walls.Add(new Wall { StartX = selectedFloor.WidthMm / 4, StartY = y, EndX = selectedFloor.WidthMm * 3 / 4, EndY = y });
         await _database.SaveChangesAsync();
 
         return RedirectToAction(nameof(Edit), new { id, floor });

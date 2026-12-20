@@ -18,7 +18,7 @@ a desktop.
 - **Name:** required, at most 100 characters.
 - **Number of floors:** 1–20, fixed after creation.
 - **Floor 1 width and height** in decimal feet, 3–3,000 ft. Other floors start with the same
-  size and no offset.
+  size.
 
 A new building opens in the editor on floor 1 and appears on [Home](home.md) at once.
 Everything here except the number of floors can be changed later.
@@ -28,9 +28,7 @@ Everything here except the number of floors can be changed later.
 **Status: built.**
 
 - Numbered 1, 2, 3 upward.
-- Each has its own width, height, and offset within the building's shared coordinates, so a
-  point on one floor is directly above the same point on the floor below. Sizes are 3–3,000
-  ft; offsets are 0–3,000 ft right and down.
+- Each has its own width and height, 3–3,000 ft.
 - The number of floors never changes. A building created with the wrong count is deleted and
   created again.
 
@@ -41,7 +39,7 @@ Everything here except the number of floors can be changed later.
 Edits one floor at a time, with a floor picker, in three steps. Layers from other steps stay
 visible but faded and cannot be clicked.
 
-1. **Size and floors:** each floor's size and offset.
+1. **Size:** the floor's width and height.
 2. **Walls and doors:**
    - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
      floor. Dragging a wall moves it, and dragging a selected wall's end resizes it. Positions

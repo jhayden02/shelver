@@ -18,7 +18,7 @@
 
 <div class="row">
     <div class="col-md-4">
-        <h2 class="h5">Size and floors</h2>
+        <h2 class="h5">Size</h2>
         <form asp-action="EditFloor" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3">
@@ -30,16 +30,6 @@
                 <label asp-for="FloorForm.HeightFeet" class="form-label"></label>
                 <input asp-for="FloorForm.HeightFeet" class="form-control" type="number" step="any" />
                 <span asp-validation-for="FloorForm.HeightFeet" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="FloorForm.OffsetXFeet" class="form-label"></label>
-                <input asp-for="FloorForm.OffsetXFeet" class="form-control" type="number" step="any" />
-                <span asp-validation-for="FloorForm.OffsetXFeet" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="FloorForm.OffsetYFeet" class="form-label"></label>
-                <input asp-for="FloorForm.OffsetYFeet" class="form-control" type="number" step="any" />
-                <span asp-validation-for="FloorForm.OffsetYFeet" class="text-danger"></span>
             </div>
             <button type="submit" class="btn btn-primary">Save floor @Model.Floor.Number</button>
         </form>
