@@ -25,12 +25,12 @@ namespace Shelver.Store;
 // except SetVariantShelvesAsync.
 public interface IStore
 {
-    // Each variant is written as two metafields, its location and levels fields, and Shopify
-    // writes at most 25 metafields in one call.
-    public const int MaxVariantsPerWrite = 12;
+    // Each variant is written as three metafields, its location, levels, and printable location
+    // fields, and Shopify writes at most 25 metafields in one call.
+    public const int MaxVariantsPerWrite = 8;
 
-    // This creates the Shelf metaobject definition and the variant location and levels field
-    // definitions if they do not exist yet.
+    // This creates the Shelf metaobject definition and the variant location, levels, and
+    // printable location field definitions if they do not exist yet.
     Task CreateDefinitionsAsync();
 
     // This finds variants whose product title, variant title, or SKU contains the text,
@@ -41,8 +41,8 @@ public interface IStore
     Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId);
     Task<List<StoreVariant>> GetVariantsWithNoShelfAsync();
 
-    // This replaces each variant's whole location and levels fields, for at most
-    // MaxVariantsPerWrite variants, all or none of them. Use VariantShelfWriter instead of
+    // This replaces each variant's whole location, levels, and printable location fields, for
+    // at most MaxVariantsPerWrite variants in one call. Use VariantShelfWriter instead of
     // calling this directly, so the current shelves are read first and writes do not overlap.
     Task SetVariantShelvesAsync(List<VariantShelves> changes);
 

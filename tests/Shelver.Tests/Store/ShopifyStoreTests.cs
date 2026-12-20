@@ -30,7 +30,7 @@ namespace Shelver.Tests.Store;
 public class ShopifyStoreTests
 {
     [SkippableFact]
-    public async Task ShelfLifecycle_DevelopmentStore_WritesAndReadsLocationsAndLevels()
+    public async Task ShelfLifecycle_DevelopmentStore_WritesAndReadsLocationsLevelsAndText()
     {
         ShopifyStore store = await CreateStoreAsync();
         await store.CreateDefinitionsAsync();
@@ -40,10 +40,12 @@ public class ShopifyStoreTests
         List<string> shelfIdsToDelete = new List<string> { shelfId, unplacedShelfId };
         try
         {
-            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelfId, Levels = new List<int> { 3, 1 } }, new ShelfPlacement { ShelfId = unplacedShelfId } } } });
+            await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelfId, Levels = new List<int> { 3, 1 } }, new ShelfPlacement { ShelfId = unplacedShelfId } }, LocationText = "Test, Test unplaced" } });
 
             Assert.Contains(variant.Id, (await store.GetVariantsOnShelfAsync(shelfId)).Select((StoreVariant onShelf) => onShelf.Id));
-            List<ShelfPlacement> shelves = Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).Shelves;
+            StoreVariant written = Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id }));
+            Assert.Equal("Test, Test unplaced", written.LocationText);
+            List<ShelfPlacement> shelves = written.Shelves;
             Assert.Equal(new List<string> { shelfId, unplacedShelfId }, shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
             Assert.Equal(new List<int> { 1, 3 }, shelves[0].Levels);
             Assert.Empty(shelves[1].Levels);
@@ -64,6 +66,7 @@ public class ShopifyStoreTests
             }
             await store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variant.Id } });
         }
+        Assert.Equal("", Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id })).LocationText);
     }
 
     [SkippableFact]

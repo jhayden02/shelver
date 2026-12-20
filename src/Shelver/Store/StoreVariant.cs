@@ -34,4 +34,8 @@ public class StoreVariant
     // These are the shelves the variant's location field references, in its order, each with
     // the variant's levels from the levels field.
     public List<ShelfPlacement> Shelves { get; set; } = new List<ShelfPlacement>();
+
+    // This is the variant's printable location field, the names of its shelves for other apps
+    // to show, such as "B6, C1". It is empty when the variant has no such field.
+    public string LocationText { get; set; } = "";
 }

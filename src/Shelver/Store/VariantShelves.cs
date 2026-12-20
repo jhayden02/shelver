@@ -25,4 +25,7 @@ public class VariantShelves
 {
     public string VariantId { get; set; } = "";
     public List<ShelfPlacement> Shelves { get; set; } = new List<ShelfPlacement>();
+
+    // This is written to the printable location field. When it is empty, the field is removed.
+    public string LocationText { get; set; } = "";
 }

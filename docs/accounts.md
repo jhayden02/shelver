@@ -67,8 +67,9 @@ handles PIN hashing.
 - `reset_admin.py`: creates an Administrator, or resets one's PIN. Other accounts are
   untouched. Also used to create the first Administrator.
 - `reset_buildings.py`:
-  1. Deletes the Shelf, Location, and Levels definitions from the store, which also deletes
-     every Shelf entry and every variant's location and levels values. This step does not
+  1. Deletes the Shelf, Location, Levels, and Shelf location definitions from the store, which
+     also deletes every Shelf entry and every variant's location, levels, and printable
+     location values. This step does not
      open or migrate the database, so a broken migration cannot block it.
   2. Deletes every building and everything in it, including its shelves, change history, and
      audits. Accounts are untouched.
@@ -82,8 +83,8 @@ handles PIN hashing.
   2. Restores the database copy. The app's normal startup migrations bring it up to date.
   3. Recreates the definitions, and each shelf's Shelf entry from shelver's data. Shopify
      gives each entry a new ID, which is stored with its shelf.
-  4. Writes every variant's location and levels fields, with old entry IDs replaced by new
-     ones. Variants deleted since the save are skipped and listed.
+  4. Writes every variant's location, levels, and printable location fields, with old entry
+     IDs replaced by new ones. Variants deleted since the save are skipped and listed.
 
   Everything reverts to its state at the save, including accounts deactivated since. Shelf
   IDs, and so ID tags, are unchanged.

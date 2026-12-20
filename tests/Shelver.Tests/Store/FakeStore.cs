@@ -98,7 +98,9 @@ public class FakeStore : IStore
         {
             foreach (VariantShelves change in changes)
             {
-                _variants.Single((StoreVariant variant) => variant.Id == change.VariantId).Shelves = ShelfPlacement.MergeByShelf(change.Shelves);
+                StoreVariant variant = _variants.Single((StoreVariant candidate) => candidate.Id == change.VariantId);
+                variant.Shelves = ShelfPlacement.MergeByShelf(change.Shelves);
+                variant.LocationText = change.LocationText;
             }
             return Task.CompletedTask;
         }
@@ -156,6 +158,6 @@ public class FakeStore : IStore
     // Callers get copies, so changing a returned list cannot change the store without a write.
     private static StoreVariant Copy(StoreVariant variant)
     {
-        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, Shelves = variant.Shelves.Select((ShelfPlacement shelf) => new ShelfPlacement { ShelfId = shelf.ShelfId, Levels = shelf.Levels.ToList() }).ToList() };
+        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, Shelves = variant.Shelves.Select((ShelfPlacement shelf) => new ShelfPlacement { ShelfId = shelf.ShelfId, Levels = shelf.Levels.ToList() }).ToList(), LocationText = variant.LocationText };
     }
 }

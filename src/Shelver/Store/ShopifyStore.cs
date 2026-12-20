@@ -25,7 +25,9 @@ namespace Shelver.Store;
 // This implements the store interface with Shopify's GraphQL Admin API. Shelves are entries of
 // the app-owned $app:shelf metaobject type. A variant's shelves are its $app.location
 // metafield, a list of references to those entries, and its levels are its $app.levels
-// metafield, JSON mapping an entry's ID to a list of levels.
+// metafield, JSON mapping an entry's ID to a list of levels. Other apps cannot read anything
+// app-owned, so a variant's shelf names are also written as plain text to its shelver.location
+// metafield, which any app can read.
 public class ShopifyStore : IStore
 {
     private const string ShelfType = "$app:shelf";
@@ -34,6 +36,8 @@ public class ShopifyStore : IStore
     private const string LocationType = "list.metaobject_reference";
     private const string LevelsKey = "levels";
     private const string LevelsType = "json";
+    private const string PrintableNamespace = "shelver";
+    private const string PrintableType = "single_line_text_field";
 
     // This is the most nodes Shopify returns in one request.
     private const int PageSize = 250;
@@ -49,6 +53,7 @@ public class ShopifyStore : IStore
             product { title featuredMedia { preview { image { url } } } }
             location: metafield(namespace: "$app", key: "location") { jsonValue }
             levels: metafield(namespace: "$app", key: "levels") { jsonValue }
+            printableLocation: metafield(namespace: "shelver", key: "location") { value }
         }
         """;
 
@@ -67,6 +72,7 @@ public class ShopifyStore : IStore
                 metaobjectDefinitionByType(type: "$app:shelf") { id }
                 location: metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "location") { nodes { id } }
                 levels: metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "$app", key: "levels") { nodes { id } }
+                printableLocation: metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "shelver", key: "location") { nodes { id } }
             }
             """;
         JsonElement data = await _client.SendAsync(query, new Dictionary<string, object?>());
@@ -123,6 +129,24 @@ public class ShopifyStore : IStore
                 """;
             JsonElement createdLevels = await _client.SendAsync(createLevels, new Dictionary<string, object?>());
             ThrowOnUserErrors(createdLevels.GetProperty("metafieldDefinitionCreate"));
+        }
+
+        // This namespace is not reserved for the app, so the merchant owns the field and every
+        // app with access to products can read it. Merchant-owned fields take no access
+        // setting.
+        if (data.GetProperty("printableLocation").GetProperty("nodes").GetArrayLength() == 0)
+        {
+            const string createPrintableLocation = """
+                mutation {
+                    metafieldDefinitionCreate(definition: {
+                        namespace: "shelver", key: "location", name: "Shelf location", ownerType: PRODUCTVARIANT,
+                        type: "single_line_text_field",
+                        description: "Written by shelver. Changes made here are overwritten."
+                    }) { createdDefinition { id } userErrors { message } }
+                }
+                """;
+            JsonElement createdPrintableLocation = await _client.SendAsync(createPrintableLocation, new Dictionary<string, object?>());
+            ThrowOnUserErrors(createdPrintableLocation.GetProperty("metafieldDefinitionCreate"));
         }
     }
 
@@ -196,23 +220,37 @@ public class ShopifyStore : IStore
         {
             throw new ArgumentException($"At most {IStore.MaxVariantsPerWrite} variants can be written at once, not {changes.Count}.");
         }
+        // Shopify refuses empty text, so an empty printable location is deleted instead of set.
+        // Both mutations go in one request and run in order. The set is all or none, but the
+        // delete runs even if the set is refused, so a refused write can still remove the
+        // printable location of a variant that was being taken off its last shelf.
         const string mutation = """
-            mutation($metafields: [MetafieldsSetInput!]!) {
+            mutation($metafields: [MetafieldsSetInput!]!, $deletions: [MetafieldIdentifierInput!]!) {
                 metafieldsSet(metafields: $metafields) { userErrors { message } }
+                metafieldsDelete(metafields: $deletions) { userErrors { message } }
             }
             """;
-        // Both fields of every variant go in one call, so they are written together or not at
-        // all. Shelves with no levels are left out of the levels field.
+        // Shelves with no levels are left out of the levels field.
         List<Dictionary<string, object?>> metafields = new List<Dictionary<string, object?>>();
+        List<Dictionary<string, object?>> deletions = new List<Dictionary<string, object?>>();
         foreach (VariantShelves change in changes)
         {
             List<ShelfPlacement> shelves = ShelfPlacement.MergeByShelf(change.Shelves);
             Dictionary<string, List<int>> levels = shelves.Where((ShelfPlacement shelf) => shelf.Levels.Count > 0).ToDictionary((ShelfPlacement shelf) => shelf.ShelfId, (ShelfPlacement shelf) => shelf.Levels);
             metafields.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = AppNamespace, ["key"] = LocationKey, ["type"] = LocationType, ["value"] = JsonSerializer.Serialize(shelves.Select((ShelfPlacement shelf) => shelf.ShelfId).ToList()) });
             metafields.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = AppNamespace, ["key"] = LevelsKey, ["type"] = LevelsType, ["value"] = JsonSerializer.Serialize(levels) });
+            if (change.LocationText == "")
+            {
+                deletions.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = PrintableNamespace, ["key"] = LocationKey });
+            }
+            else
+            {
+                metafields.Add(new Dictionary<string, object?> { ["ownerId"] = change.VariantId, ["namespace"] = PrintableNamespace, ["key"] = LocationKey, ["type"] = PrintableType, ["value"] = change.LocationText });
+            }
         }
-        JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["metafields"] = metafields });
+        JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["metafields"] = metafields, ["deletions"] = deletions });
         ThrowOnUserErrors(data.GetProperty("metafieldsSet"));
+        ThrowOnUserErrors(data.GetProperty("metafieldsDelete"));
     }
 
     public async Task<string> CreateShelfAsync(ShelfEntry entry)
@@ -316,7 +354,8 @@ public class ShopifyStore : IStore
             Sku = node.GetProperty("sku").GetString() ?? "",
             ImageUrl = ReadImageUrl(node.GetProperty("image")) ?? ReadProductImageUrl(product.GetProperty("featuredMedia")),
             TotalQuantity = node.GetProperty("inventoryQuantity").ValueKind == JsonValueKind.Null ? 0 : node.GetProperty("inventoryQuantity").GetInt32(),
-            Shelves = shelfIds.Select((string shelfId) => new ShelfPlacement { ShelfId = shelfId, Levels = levelsByShelf.GetValueOrDefault(shelfId) ?? new List<int>() }).ToList()
+            Shelves = shelfIds.Select((string shelfId) => new ShelfPlacement { ShelfId = shelfId, Levels = levelsByShelf.GetValueOrDefault(shelfId) ?? new List<int>() }).ToList(),
+            LocationText = node.GetProperty("printableLocation").ValueKind == JsonValueKind.Null ? "" : node.GetProperty("printableLocation").GetProperty("value").GetString()!
         };
     }
 

@@ -175,21 +175,56 @@ public class ShelfEditorTests
     }
 
     [Fact]
+    public async Task PostEditShelf_Rename_RewritesPrintableLocationOfVariantsOnIt()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+        await SaveShelfAsync(factory, "C1", 1000, 1000, await factory.Store.CreateShelfAsync(new ShelfEntry { Name = "C1", LevelCount = 5 }));
+        List<Shelf> shelves = await LoadShelvesAsync(factory);
+        Shelf renamed = shelves.Single((Shelf shelf) => shelf.Name == "B6");
+        string variantId = factory.Store.AddVariant("Hammer");
+        await PlaceVariantAsync(factory, variantId, shelves);
+
+        HttpResponseMessage response = await PostEditShelfAsync(client, buildingId, renamed.Id, "D2", "4", "2", "5");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("C1, D2", Assert.Single(await factory.Store.GetVariantsAsync(new List<string> { variantId })).LocationText);
+    }
+
+    [Fact]
     public async Task PostDeleteShelf_DeletesShelfAndEntryAndTakesVariantsOffIt()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
         (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
         await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
-        Shelf shelf = Assert.Single(await LoadShelvesAsync(factory));
-        string variantId = factory.Store.AddVariant("Hammer");
-        await factory.Store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = variantId, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelf.StoreEntryId } } } });
+        await SaveShelfAsync(factory, "C1", 1000, 1000, await factory.Store.CreateShelfAsync(new ShelfEntry { Name = "C1", LevelCount = 5 }));
+        List<Shelf> shelves = await LoadShelvesAsync(factory);
+        Shelf deleted = shelves.Single((Shelf shelf) => shelf.Name == "B6");
+        Shelf kept = shelves.Single((Shelf shelf) => shelf.Name == "C1");
+        string onBothId = factory.Store.AddVariant("Hammer");
+        string onDeletedOnlyId = factory.Store.AddVariant("Wrench");
+        await PlaceVariantAsync(factory, onBothId, shelves);
+        await PlaceVariantAsync(factory, onDeletedOnlyId, new List<Shelf> { deleted });
 
-        HttpResponseMessage response = await PostEditorAsync(client, buildingId, "DeleteShelf", new Dictionary<string, string> { ["shelfId"] = shelf.Id.ToString() });
+        HttpResponseMessage response = await PostEditorAsync(client, buildingId, "DeleteShelf", new Dictionary<string, string> { ["shelfId"] = deleted.Id.ToString() });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Empty(await LoadShelvesAsync(factory));
-        Assert.Empty(factory.Store.GetShelfEntries());
-        Assert.Empty(Assert.Single(await factory.Store.GetVariantsAsync(new List<string> { variantId })).Shelves);
+        Assert.Equal("C1", Assert.Single(await LoadShelvesAsync(factory)).Name);
+        Assert.Equal(kept.StoreEntryId, Assert.Single(factory.Store.GetShelfEntries()).Id);
+        StoreVariant onBoth = Assert.Single(await factory.Store.GetVariantsAsync(new List<string> { onBothId }));
+        Assert.Equal((kept.StoreEntryId, "C1"), (Assert.Single(onBoth.Shelves).ShelfId, onBoth.LocationText));
+        StoreVariant onDeletedOnly = Assert.Single(await factory.Store.GetVariantsAsync(new List<string> { onDeletedOnlyId }));
+        Assert.Equal((0, ""), (onDeletedOnly.Shelves.Count, onDeletedOnly.LocationText));
+    }
+
+    // This puts the variant on the shelves through the writer, so its printable location is
+    // written too.
+    private static async Task PlaceVariantAsync(ShelverWebApplicationFactory factory, string variantId, List<Shelf> shelves)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        VariantShelfWriter writer = scope.ServiceProvider.GetRequiredService<VariantShelfWriter>();
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> current) => shelves.Select((Shelf shelf) => new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
     }
 
     private static async Task<(HttpClient Client, int BuildingId)> CreateBuildingAsync(ShelverWebApplicationFactory factory)
@@ -218,13 +253,14 @@ public class ShelfEditorTests
         return await PostEditorAsync(client, buildingId, "EditShelf", new Dictionary<string, string> { ["shelfId"] = shelfId.ToString(), ["Name"] = name, ["WidthFeet"] = widthFeet, ["DepthFeet"] = depthFeet, ["LevelCount"] = levelCount });
     }
 
-    // This saves a 1219 by 610 mm shelf straight to the database, without a store entry.
-    private static async Task<int> SaveShelfAsync(ShelverWebApplicationFactory factory, string name, int leftMm, int topMm)
+    // This saves a 1219 by 610 mm shelf straight to the database, by default without a store
+    // entry.
+    private static async Task<int> SaveShelfAsync(ShelverWebApplicationFactory factory, string name, int leftMm, int topMm, string storeEntryId = "")
     {
         using IServiceScope scope = factory.Services.CreateScope();
         ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
         Floor floor = await database.Floors.SingleAsync();
-        Shelf shelf = new Shelf { FloorId = floor.Id, Name = name, LeftMm = leftMm, TopMm = topMm, WidthMm = 1219, DepthMm = 610, LevelCount = 5 };
+        Shelf shelf = new Shelf { FloorId = floor.Id, Name = name, LeftMm = leftMm, TopMm = topMm, WidthMm = 1219, DepthMm = 610, LevelCount = 5, StoreEntryId = storeEntryId };
         database.Shelves.Add(shelf);
         await database.SaveChangesAsync();
         return shelf.Id;

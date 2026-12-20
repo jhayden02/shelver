@@ -18,20 +18,27 @@
 *
 ***********************************************************************************************/
 
+using Microsoft.EntityFrameworkCore;
+using Shelver.Data;
+using Shelver.Models;
+
 namespace Shelver.Store;
 
-// This is the only way shelver changes location and levels fields. It reads each variant's
-// current shelves, applies the change to them, and writes them all back. One lock covers every
-// write, so two writes to the same variant can never overlap and lose one of the changes.
+// This is the only way shelver changes location, levels, and printable location fields. It
+// reads each variant's current shelves, applies the change to them, and writes them all back.
+// One lock covers every write, so two writes to the same variant can never overlap and lose
+// one of the changes.
 public class VariantShelfWriter
 {
     private static readonly SemaphoreSlim WriteLock = new SemaphoreSlim(1, 1);
 
     private readonly IStore _store;
+    private readonly ShelverDbContext _database;
 
-    public VariantShelfWriter(IStore store)
+    public VariantShelfWriter(IStore store, ShelverDbContext database)
     {
         _store = store;
+        _database = database;
     }
 
     // The change receives a variant's current shelves and returns its new ones. Variants are
@@ -48,6 +55,7 @@ public class VariantShelfWriter
             {
                 List<StoreVariant> variants = await _store.GetVariantsAsync(group.ToList());
                 List<VariantShelves> changes = variants.Select((StoreVariant variant) => new VariantShelves { VariantId = variant.Id, Shelves = change(variant.Shelves) }).ToList();
+                await AddLocationTextAsync(changes);
                 await _store.SetVariantShelvesAsync(changes);
                 result.WrittenVariantIds.AddRange(changes.Select((VariantShelves written) => written.VariantId));
             }
@@ -64,6 +72,20 @@ public class VariantShelfWriter
         }
         result.NotWrittenVariantIds.AddRange(variantIds.Distinct().Except(result.WrittenVariantIds));
         return result;
+    }
+
+    // The printable location is the names of the variant's shelves in name order, such as
+    // "B6, C1". Names come from shelver's database, so a renamed shelf must be saved before its
+    // variants are rewritten. A shelf shelver does not have is left out.
+    private async Task AddLocationTextAsync(List<VariantShelves> changes)
+    {
+        List<string> shelfIds = changes.SelectMany((VariantShelves change) => change.Shelves).Select((ShelfPlacement shelf) => shelf.ShelfId).Distinct().ToList();
+        Dictionary<string, string> namesByShelfId = await _database.Shelves.Where((Shelf shelf) => shelfIds.Contains(shelf.StoreEntryId)).ToDictionaryAsync((Shelf shelf) => shelf.StoreEntryId, (Shelf shelf) => shelf.Name);
+        foreach (VariantShelves change in changes)
+        {
+            List<string> names = change.Shelves.Select((ShelfPlacement shelf) => namesByShelfId.GetValueOrDefault(shelf.ShelfId)).OfType<string>().Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList();
+            change.LocationText = string.Join(", ", names);
+        }
     }
 }
 

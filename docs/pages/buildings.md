@@ -101,10 +101,11 @@ with [shelf view](shelf-view.md) editing, and history.
   numbered from 1 at the bottom. Lowering the count removes the top levels and moves their
   variants to the unplaced area.
 - Creating a shelf creates its Shelf entry first; renaming it or changing its level count
-  updates the entry first; deleting it deletes the entry first. If the store refuses,
-  nothing changes.
-- Deleting a shelf deletes its entry and keeps its history. Variants on no other shelf then
-  appear in the No location list on [Home](home.md).
+  updates the entry first. If the store refuses, nothing changes. Saving a shelf then rewrites
+  its variants' printable locations. See [data.md](../data.md#shelves-in-shopify).
+- Deleting a shelf takes it off every variant on it, then deletes its entry, and keeps its
+  history. Variants on no other shelf then appear in the No location list on
+  [Home](home.md).
 
 ## Deleting a building
 

@@ -32,11 +32,13 @@ public class BuildingsController : Controller
 {
     private readonly ShelverDbContext _database;
     private readonly IStore _store;
+    private readonly VariantShelfWriter _writer;
 
-    public BuildingsController(ShelverDbContext database, IStore store)
+    public BuildingsController(ShelverDbContext database, IStore store, VariantShelfWriter writer)
     {
         _database = database;
         _store = store;
+        _writer = writer;
     }
 
     public async Task<IActionResult> Index()
@@ -327,7 +329,9 @@ public class BuildingsController : Controller
     }
 
     // A new size keeps the shelf's top-left corner. A new name or level count is written to
-    // the shelf's store entry first, and nothing is saved if the store refuses it.
+    // the shelf's store entry first, and nothing is saved if the store refuses it. After the
+    // save, every variant on the shelf is rewritten so its printable location shows the name.
+    // This runs on every save, so saving again retries variants a failed rewrite missed.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditShelf(int id, int floor, int shelfId, ShelfFormViewModel shelfForm)
@@ -364,11 +368,17 @@ public class BuildingsController : Controller
         }
         await _database.SaveChangesAsync();
 
+        string? rewriteProblem = await ChangeVariantsOnShelfAsync(shelf, (List<ShelfPlacement> shelves) => shelves);
+        if (rewriteProblem != null)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was saved, but {rewriteProblem} Save the shelf again to retry.");
+        }
         return NoContent();
     }
 
-    // The store entry is deleted first, which also takes the shelf off every variant, so a
-    // failure can never leave variants on a shelf that shelver no longer has.
+    // The shelf is taken off every variant first, which also rewrites their printable
+    // locations, then its store entry and row are deleted. A failure leaves the shelf in place,
+    // and deleting again finishes the job.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteShelf(int id, int floor, int shelfId)
@@ -378,6 +388,11 @@ public class BuildingsController : Controller
         if (editor == null || shelf == null)
         {
             return NotFound();
+        }
+        string? removeProblem = await ChangeVariantsOnShelfAsync(shelf, (List<ShelfPlacement> shelves) => shelves.Where((ShelfPlacement placement) => placement.ShelfId != shelf.StoreEntryId).ToList());
+        if (removeProblem != null)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was not deleted, because {removeProblem} Delete it again to retry.");
         }
         try
         {
@@ -391,6 +406,27 @@ public class BuildingsController : Controller
         await _database.SaveChangesAsync();
 
         return NoContent();
+    }
+
+    // This applies the change to every variant on the shelf and returns null, or a phrase
+    // saying how many variants were not written and why.
+    private async Task<string?> ChangeVariantsOnShelfAsync(Shelf shelf, Func<List<ShelfPlacement>, List<ShelfPlacement>> change)
+    {
+        List<StoreVariant> variants;
+        try
+        {
+            variants = await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
+        }
+        catch (Exception exception) when (IsStoreFailure(exception))
+        {
+            return $"its variants could not be read. {exception.Message}";
+        }
+        ShelfChangeResult result = await _writer.ChangeShelvesAsync(variants.Select((StoreVariant variant) => variant.Id).ToList(), change);
+        if (result.Error == null)
+        {
+            return null;
+        }
+        return $"{result.NotWrittenVariantIds.Count} of its {variants.Count} variants were not written. {result.Error}";
     }
 
     // Validation guarantees the numbers are present, so the null-forgiving reads are safe.
