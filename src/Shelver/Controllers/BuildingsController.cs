@@ -281,7 +281,7 @@ public class BuildingsController : Controller
         {
             shelf.StoreEntryId = await _store.CreateShelfAsync(new ShelfEntry { Name = shelf.Name, LevelCount = shelf.LevelCount });
         }
-        catch (Exception exception) when (IsStoreFailure(exception))
+        catch (Exception exception) when (StoreFailure.Is(exception))
         {
             return StoreRefused(exception);
         }
@@ -330,8 +330,9 @@ public class BuildingsController : Controller
 
     // A new size keeps the shelf's top-left corner. A new name or level count is written to
     // the shelf's store entry first, and nothing is saved if the store refuses it. After the
-    // save, every variant on the shelf is rewritten so its printable location shows the name.
-    // This runs on every save, so saving again retries variants a failed rewrite missed.
+    // save, every variant on the shelf is rewritten so its printable location shows the name,
+    // and variants on levels above the level count are moved to unplaced. This runs on every
+    // save, so saving again retries variants a failed rewrite missed.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditShelf(int id, int floor, int shelfId, ShelfFormViewModel shelfForm)
@@ -361,14 +362,14 @@ public class BuildingsController : Controller
             {
                 await _store.UpdateShelvesAsync(new List<ShelfEntry> { new ShelfEntry { Id = shelf.StoreEntryId, Name = shelf.Name, LevelCount = shelf.LevelCount } });
             }
-            catch (Exception exception) when (IsStoreFailure(exception))
+            catch (Exception exception) when (StoreFailure.Is(exception))
             {
                 return StoreRefused(exception);
             }
         }
         await _database.SaveChangesAsync();
 
-        string? rewriteProblem = await ChangeVariantsOnShelfAsync(shelf, (List<ShelfPlacement> shelves) => shelves);
+        string? rewriteProblem = await ChangeVariantsOnShelfAsync(shelf, (StoreVariant variant) => variant.Shelves.Select((ShelfPlacement placement) => placement.ShelfId != shelf.StoreEntryId ? placement : new ShelfPlacement { ShelfId = placement.ShelfId, Levels = placement.Levels.Where((int level) => level <= shelf.LevelCount).ToList() }).ToList());
         if (rewriteProblem != null)
         {
             return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was saved, but {rewriteProblem} Save the shelf again to retry.");
@@ -389,7 +390,7 @@ public class BuildingsController : Controller
         {
             return NotFound();
         }
-        string? removeProblem = await ChangeVariantsOnShelfAsync(shelf, (List<ShelfPlacement> shelves) => shelves.Where((ShelfPlacement placement) => placement.ShelfId != shelf.StoreEntryId).ToList());
+        string? removeProblem = await ChangeVariantsOnShelfAsync(shelf, (StoreVariant variant) => variant.Shelves.Where((ShelfPlacement placement) => placement.ShelfId != shelf.StoreEntryId).ToList());
         if (removeProblem != null)
         {
             return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was not deleted, because {removeProblem} Delete it again to retry.");
@@ -398,7 +399,7 @@ public class BuildingsController : Controller
         {
             await _store.DeleteShelfAsync(shelf.StoreEntryId);
         }
-        catch (Exception exception) when (IsStoreFailure(exception))
+        catch (Exception exception) when (StoreFailure.Is(exception))
         {
             return StoreRefused(exception);
         }
@@ -410,14 +411,14 @@ public class BuildingsController : Controller
 
     // This applies the change to every variant on the shelf and returns null, or a phrase
     // saying how many variants were not written and why.
-    private async Task<string?> ChangeVariantsOnShelfAsync(Shelf shelf, Func<List<ShelfPlacement>, List<ShelfPlacement>> change)
+    private async Task<string?> ChangeVariantsOnShelfAsync(Shelf shelf, Func<StoreVariant, List<ShelfPlacement>> change)
     {
         List<StoreVariant> variants;
         try
         {
             variants = await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
         }
-        catch (Exception exception) when (IsStoreFailure(exception))
+        catch (Exception exception) when (StoreFailure.Is(exception))
         {
             return $"its variants could not be read. {exception.Message}";
         }
@@ -448,11 +449,6 @@ public class BuildingsController : Controller
     private string FirstFormError()
     {
         return ModelState.Values.SelectMany((Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry entry) => entry.Errors).First().ErrorMessage;
-    }
-
-    private static bool IsStoreFailure(Exception exception)
-    {
-        return exception is HttpRequestException || exception is TaskCanceledException || exception is InvalidOperationException;
     }
 
     private ObjectResult StoreRefused(Exception exception)

@@ -1,0 +1,15 @@
+@model StoreVariant
+
+@if (Model.ImageUrl == null)
+{
+    <div class="variant-image"></div>
+}
+else
+{
+    <img class="variant-image" src="@Model.ImageUrl" alt="" loading="lazy" />
+}
+@* A product without options has one variant titled "Default Title", which says nothing. *@
+<div class="variant-text">
+    <div class="variant-title">@Model.ProductTitle@(Model.VariantTitle == "Default Title" ? "" : $" - {Model.VariantTitle}")</div>
+    <div class="variant-details">SKU @(Model.Sku == "" ? "none" : Model.Sku) · Quantity @Model.TotalQuantity</div>
+</div>

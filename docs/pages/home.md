@@ -5,7 +5,7 @@ and Administrators. Designed for a tablet.
 
 ## Floor view
 
-**Status: partly built: everything except opening shelf views and the sorted lists.**
+**Status: partly built: everything except the sorted lists.**
 
 - `/` shows "No buildings yet" while there are no buildings, with a link to Buildings for
   Administrators.

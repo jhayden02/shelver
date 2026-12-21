@@ -1,0 +1,177 @@
+@model ShelfViewModel
+@{
+    ViewData["Title"] = Model.Shelf.Name;
+}
+
+<div class="shelf-view">
+    @* The back link is off while editing, so an edit is always ended with Done. *@
+    @if (Model.IsEditing)
+    {
+        <p class="text-muted">Back to floor</p>
+    }
+    else
+    {
+        <p><a asp-controller="Home" asp-action="Index" asp-route-building="@Model.BuildingId" asp-route-floor="@Model.FloorNumber">Back to floor</a></p>
+    }
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h1 class="page-title mb-0 me-auto">Shelf @Model.Shelf.Name</h1>
+        @if (Model.IsEditing)
+        {
+            <a class="btn btn-primary shelf-done" asp-action="Show" asp-route-id="@Model.Shelf.Id">Done</a>
+        }
+        else
+        {
+            <a class="btn btn-primary" asp-action="Show" asp-route-id="@Model.Shelf.Id" asp-route-edit="true">Edit</a>
+        }
+    </div>
+
+    @if (Model.Problem != null)
+    {
+        <p class="alert alert-danger" role="alert">@Model.Problem</p>
+    }
+
+    @if (Model.IsEditing)
+    {
+        <div class="shelf-add">
+            @* Searching reloads the page with the results. Each result is added on its own. *@
+            <form asp-action="Show" asp-route-id="@Model.Shelf.Id" method="get" class="d-flex gap-2 mb-2">
+                <input type="hidden" name="edit" value="true" />
+                <input name="search" value="@Model.Search" class="form-control" placeholder="Title or SKU" aria-label="Search variants to add" />
+                <button type="submit" class="btn btn-outline-primary">Search</button>
+            </form>
+            @if (!string.IsNullOrWhiteSpace(Model.Search))
+            {
+                @if (Model.SearchResults.Count == 0)
+                {
+                    <p>No variants match.</p>
+                }
+                <ul class="variant-list mb-2">
+                    @foreach (StoreVariant variant in Model.SearchResults)
+                    {
+                        bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
+                        List<string> shelfNames = variant.Shelves.Select((ShelfPlacement placement) => Model.ShelfNamesByEntryId.GetValueOrDefault(placement.ShelfId)).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
+                        <li class="variant-row">
+                            <partial name="_VariantSummary" model="variant" />
+                            <div class="variant-shelves">@(shelfNames.Count == 0 ? "On no shelf" : $"On {string.Join(", ", shelfNames)}")</div>
+                            <form asp-action="Add" asp-route-id="@Model.Shelf.Id" method="post">
+                                <input type="hidden" name="variantId" value="@variant.Id" />
+                                <input type="hidden" name="search" value="@Model.Search" />
+                                <button type="submit" class="btn btn-outline-primary" disabled="@isHere">@(isHere ? "Here" : "Add")</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+                @if (Model.HasMoreSearchResults)
+                {
+                    <p>Showing the first 50. Narrow the search to see the rest.</p>
+                }
+            }
+        </div>
+    }
+
+    @* While editing, the whole shelf is one form. Move, Copy, Cancel, and Remove selected are
+       in one bar above the levels, greyed out until variants are selected. With Move or Copy
+       chosen, each level's heading becomes a button that posts the selection, the choice, and
+       that level, and nothing else responds except Cancel, which takes the choice back. *@
+    <form asp-action="Place" asp-route-id="@Model.Shelf.Id" method="post">
+        @if (Model.IsEditing)
+        {
+            <div class="shelf-actions">
+                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="move" class="visually-hidden" />Move</label>
+                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="copy" class="visually-hidden" />Copy</label>
+                <label class="btn btn-outline-secondary mode-cancel"><input type="radio" name="mode" value="" class="visually-hidden" />Cancel</label>
+                <button type="submit" class="btn btn-outline-danger shelf-remove" formaction="@Url.Action("Remove", new { id = Model.Shelf.Id })">Remove selected</button>
+            </div>
+        }
+        @for (int level = Model.Shelf.LevelCount; level >= 1; level--)
+        {
+            <section class="shelf-level">
+                @{ LevelHeader($"Level {level}", level, ""); }
+                @{ await AppearanceList(Model.AppearancesOnLevel(level)); }
+            </section>
+        }
+        <section class="shelf-level">
+            @* Copying to the unplaced area would change nothing, so it is a target only for
+               Move. *@
+            @{ LevelHeader("Unplaced", 0, "unplaced-target"); }
+            @{ await AppearanceList(Model.AppearancesOnLevel(0)); }
+        </section>
+    </form>
+</div>
+
+@functions {
+    private void LevelHeader(string title, int level, string extraClass)
+    {
+        <h2 class="shelf-level-header h6 mb-0">
+            @if (Model.IsEditing)
+            {
+                <button type="submit" class="level-target @extraClass" name="level" value="@level">@title</button>
+            }
+            else
+            {
+                @title
+            }
+        </h2>
+    }
+
+    // Each variant is a tile with its picture and SKU, side by side and wrapping onto new lines,
+    // like the shelf itself. Each tile is a label around a hidden checkbox, so tapping anywhere
+    // on it selects it. While editing, any number can be selected for the actions above. While
+    // viewing, a selected tile widens to show its title, quantity, and other shelves, and the
+    // page's script keeps only one selected.
+    private async Task AppearanceList(List<ShelfAppearance> appearances)
+    {
+        <ul class="variant-tiles">
+            @foreach (ShelfAppearance appearance in appearances)
+            {
+                StoreVariant variant = appearance.Variant;
+                <li>
+                    @if (Model.IsEditing)
+                    {
+                        <label class="variant-tile variant-select">
+                            <input type="checkbox" name="selected" value="@appearance.SelectionValue" class="visually-hidden" />
+                            @{ TileFace(variant); }
+                        </label>
+                    }
+                    else
+                    {
+                        List<string> otherShelves = Model.OtherShelfNames(variant);
+                        <label class="variant-tile variant-peek">
+                            <input type="checkbox" class="visually-hidden" />
+                            @{ TileFace(variant); }
+                            <div class="variant-tile-details">
+                                <div class="variant-title">@variant.ProductTitle@(variant.VariantTitle == "Default Title" ? "" : $" - {variant.VariantTitle}")</div>
+                                @if (otherShelves.Count > 0)
+                                {
+                                    <div>Also on @string.Join(", ", otherShelves)</div>
+                                }
+                                <div class="variant-quantity">Quantity: <span class="variant-quantity-number">@variant.TotalQuantity</span></div>
+                            </div>
+                        </label>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    // The title is the picture's alternative text, so the tile still names the variant to a
+    // screen reader.
+    private void TileFace(StoreVariant variant)
+    {
+        <div class="variant-tile-face">
+            @if (variant.ImageUrl == null)
+            {
+                <div class="variant-image"></div>
+            }
+            else
+            {
+                <img class="variant-image" src="@variant.ImageUrl" alt="@variant.ProductTitle" loading="lazy" />
+            }
+            <div class="variant-tile-sku">@(variant.Sku == "" ? "No SKU" : variant.Sku)</div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script src="~/js/shelf-view.js" asp-append-version="true"></script>
+}

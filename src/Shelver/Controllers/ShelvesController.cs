@@ -1,0 +1,216 @@
+/***********************************************************************************************
+*
+*   ShelvesController.cs
+*
+*   Copyright (c) 2026 Josh Hayden (@jhayden02)
+*
+*   shelver is free software: you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License v3.0 as published
+*   by the Free Software Foundation.
+*
+*   shelver is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*
+***********************************************************************************************/
+
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Shelver.Data;
+using Shelver.Models;
+using Shelver.Store;
+
+namespace Shelver.Controllers;
+
+// Every signed-in user is an Auditor or an Administrator, and both may use the shelf view.
+// Selected variants are posted as appearances, each a variant's ID and a level, where level 0
+// is the unplaced area. Every change redirects back to the view while editing.
+public class ShelvesController : Controller
+{
+    private const int MaxSearchResults = 50;
+    private const string ProblemKey = "ShelfProblem";
+
+    private readonly ShelverDbContext _database;
+    private readonly IStore _store;
+    private readonly VariantShelfWriter _writer;
+
+    public ShelvesController(ShelverDbContext database, IStore store, VariantShelfWriter writer)
+    {
+        _database = database;
+        _store = store;
+        _writer = writer;
+    }
+
+    [HttpGet("Shelves/{id:int}")]
+    public async Task<IActionResult> Show(int id, bool edit = false, string? search = null)
+    {
+        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        if (shelf == null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return View("Missing");
+        }
+        Floor floor = await _database.Floors.SingleAsync((Floor candidate) => candidate.Id == shelf.FloorId);
+        ShelfViewModel model = new ShelfViewModel
+        {
+            Shelf = shelf,
+            BuildingId = floor.BuildingId,
+            FloorNumber = floor.Number,
+            IsEditing = edit,
+            Search = search,
+            Problem = TempData[ProblemKey] as string,
+            ShelfNamesByEntryId = await _database.Shelves.ToDictionaryAsync((Shelf candidate) => candidate.StoreEntryId, (Shelf candidate) => candidate.Name)
+        };
+        try
+        {
+            List<StoreVariant> variants = shelf.StoreEntryId == "" ? new List<StoreVariant>() : await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
+            model.Appearances = variants.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).SelectMany((StoreVariant variant) => ToAppearances(variant, shelf.StoreEntryId)).ToList();
+            if (edit && !string.IsNullOrWhiteSpace(search))
+            {
+                List<StoreVariant> found = await _store.SearchVariantsAsync(search.Trim());
+                model.SearchResults = found.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).Take(MaxSearchResults).ToList();
+                model.HasMoreSearchResults = found.Count > MaxSearchResults;
+            }
+        }
+        catch (Exception exception) when (StoreFailure.Is(exception))
+        {
+            model.Problem = $"The store could not be read. {exception.Message}";
+        }
+        return View(model);
+    }
+
+    // Move takes the selected appearances off their levels and puts the variants on the given
+    // level, or in the unplaced area when it is 0. A variant left on no level is unplaced. Copy
+    // puts the selected variants on the given level too, keeping the levels they are on.
+    [HttpPost("Shelves/{id:int}/Place")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Place(int id, List<string> selected, string? mode, int level)
+    {
+        if (mode == "move")
+        {
+            return await ChangeSelectedAsync(id, selected, level, 0, (List<int> levels, HashSet<int> selectedLevels) => levels.Except(selectedLevels).Append(level).Where((int kept) => kept > 0).ToList());
+        }
+        if (mode == "copy")
+        {
+            return await ChangeSelectedAsync(id, selected, level, 1, (List<int> levels, HashSet<int> selectedLevels) => levels.Append(level).ToList());
+        }
+        TempData[ProblemKey] = "Choose Move or Copy first.";
+        return RedirectToAction(nameof(Show), new { id, edit = true });
+    }
+
+    // The selected appearances are removed. A variant left with no appearance on the shelf
+    // comes off it, which the change returns as null.
+    [HttpPost("Shelves/{id:int}/Remove")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Remove(int id, List<string> selected)
+    {
+        return await ChangeSelectedAsync(id, selected, 0, 0, (List<int> levels, HashSet<int> selectedLevels) => levels.Count == 0 || levels.All(selectedLevels.Contains) ? null : levels.Except(selectedLevels).ToList());
+    }
+
+    // An added variant arrives unplaced. One already on the shelf is left as it is.
+    [HttpPost("Shelves/{id:int}/Add")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Add(int id, string variantId, string? search)
+    {
+        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        if (shelf == null)
+        {
+            return NotFound();
+        }
+        ShelfChangeResult result = await _writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
+        KeepProblem(result, 1);
+        return RedirectToAction(nameof(Show), new { id, edit = true, search });
+    }
+
+    // The change receives a variant's levels on this shelf and the levels selected for it,
+    // and returns its new levels on this shelf, or null to take it off the shelf. The level
+    // must be at least the minimum and at most the shelf's level count.
+    private async Task<IActionResult> ChangeSelectedAsync(int id, List<string> selected, int level, int minimumLevel, Func<List<int>, HashSet<int>, List<int>?> change)
+    {
+        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        if (shelf == null)
+        {
+            return NotFound();
+        }
+        Dictionary<string, HashSet<int>> levelsByVariant = ReadSelection(selected);
+        if (level < minimumLevel || level > shelf.LevelCount)
+        {
+            TempData[ProblemKey] = $"Level {level} is not on this shelf.";
+        }
+        else if (levelsByVariant.Count == 0)
+        {
+            TempData[ProblemKey] = "Select variants first.";
+        }
+        else
+        {
+            ShelfChangeResult result = await _writer.ChangeShelvesAsync(levelsByVariant.Keys.ToList(), (StoreVariant variant) => ChangeLevelsOnShelf(variant.Shelves, shelf.StoreEntryId, (List<int> levels) => change(levels, levelsByVariant[variant.Id])));
+            KeepProblem(result, levelsByVariant.Count);
+        }
+        return RedirectToAction(nameof(Show), new { id, edit = true });
+    }
+
+    // A variant that is no longer on the shelf is left as it is.
+    private static List<ShelfPlacement> ChangeLevelsOnShelf(List<ShelfPlacement> shelves, string shelfId, Func<List<int>, List<int>?> change)
+    {
+        List<ShelfPlacement> changed = new List<ShelfPlacement>();
+        foreach (ShelfPlacement placement in ShelfPlacement.MergeByShelf(shelves))
+        {
+            if (placement.ShelfId != shelfId)
+            {
+                changed.Add(placement);
+                continue;
+            }
+            List<int>? levels = change(placement.Levels);
+            if (levels != null)
+            {
+                changed.Add(new ShelfPlacement { ShelfId = shelfId, Levels = levels });
+            }
+        }
+        return changed;
+    }
+
+    // Each value is a variant's ID and a level, separated by "|". Values that do not read that
+    // way are ignored.
+    private static Dictionary<string, HashSet<int>> ReadSelection(List<string> selected)
+    {
+        Dictionary<string, HashSet<int>> levelsByVariant = new Dictionary<string, HashSet<int>>();
+        foreach (string value in selected)
+        {
+            string[] parts = value.Split('|');
+            if (parts.Length != 2 || parts[0] == "" || !int.TryParse(parts[1], out int level))
+            {
+                continue;
+            }
+            if (!levelsByVariant.ContainsKey(parts[0]))
+            {
+                levelsByVariant[parts[0]] = new HashSet<int>();
+            }
+            levelsByVariant[parts[0]].Add(level);
+        }
+        return levelsByVariant;
+    }
+
+    private static List<ShelfAppearance> ToAppearances(StoreVariant variant, string shelfId)
+    {
+        List<int> levels = ShelfPlacement.MergeByShelf(variant.Shelves).Single((ShelfPlacement placement) => placement.ShelfId == shelfId).Levels;
+        if (levels.Count == 0)
+        {
+            return new List<ShelfAppearance> { new ShelfAppearance { Variant = variant, Level = 0 } };
+        }
+        return levels.Select((int level) => new ShelfAppearance { Variant = variant, Level = level }).ToList();
+    }
+
+    // The message is kept for the next page, which the change redirects to.
+    private void KeepProblem(ShelfChangeResult result, int variantCount)
+    {
+        if (result.Error != null)
+        {
+            TempData[ProblemKey] = $"{result.NotWrittenVariantIds.Count} of {variantCount} variants were not changed. {result.Error}";
+        }
+    }
+}

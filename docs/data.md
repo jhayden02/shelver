@@ -105,8 +105,8 @@ Rules:
 
 ## Sync rules
 
-**Status: partly built: everything except refreshing when a floor or shelf is opened, and
-loading a save.**
+**Status: partly built: everything except locks and loading a save. A shelf view reads its
+variants from the store each time it is opened.**
 
 - Only shelver writes location, levels, and printable location fields. Before any write,
   shelver reads the variant's current fields, applies its change, and writes all three back

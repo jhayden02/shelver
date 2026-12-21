@@ -41,11 +41,11 @@ public class VariantShelfWriter
         _database = database;
     }
 
-    // The change receives a variant's current shelves and returns its new ones. Variants are
+    // The change receives a variant as read from the store and returns its new shelves. Variants are
     // read and written in groups of the most the store writes at once. Each group is written
     // completely or not at all, and the first group that fails stops the rest, so the result
     // says exactly which variants were written. A variant that no longer exists is not written.
-    public async Task<ShelfChangeResult> ChangeShelvesAsync(List<string> variantIds, Func<List<ShelfPlacement>, List<ShelfPlacement>> change)
+    public async Task<ShelfChangeResult> ChangeShelvesAsync(List<string> variantIds, Func<StoreVariant, List<ShelfPlacement>> change)
     {
         ShelfChangeResult result = new ShelfChangeResult();
         await WriteLock.WaitAsync();
@@ -54,13 +54,13 @@ public class VariantShelfWriter
             foreach (string[] group in variantIds.Distinct().Chunk(IStore.MaxVariantsPerWrite))
             {
                 List<StoreVariant> variants = await _store.GetVariantsAsync(group.ToList());
-                List<VariantShelves> changes = variants.Select((StoreVariant variant) => new VariantShelves { VariantId = variant.Id, Shelves = change(variant.Shelves) }).ToList();
+                List<VariantShelves> changes = variants.Select((StoreVariant variant) => new VariantShelves { VariantId = variant.Id, Shelves = change(variant) }).ToList();
                 await AddLocationTextAsync(changes);
                 await _store.SetVariantShelvesAsync(changes);
                 result.WrittenVariantIds.AddRange(changes.Select((VariantShelves written) => written.VariantId));
             }
         }
-        catch (Exception exception) when (exception is HttpRequestException || exception is TaskCanceledException || exception is InvalidOperationException)
+        catch (Exception exception) when (StoreFailure.Is(exception))
         {
             // The error is kept so the page can report it. The variants not yet written are
             // worked out from the result.

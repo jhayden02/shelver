@@ -193,6 +193,25 @@ public class ShelfEditorTests
     }
 
     [Fact]
+    public async Task PostEditShelf_FewerLevels_MovesVariantsOffRemovedLevels()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+        Shelf shelf = Assert.Single(await LoadShelvesAsync(factory));
+        string keptId = factory.Store.AddVariant("Hammer");
+        string movedId = factory.Store.AddVariant("Wrench");
+        await factory.Store.SetVariantShelvesAsync(new List<VariantShelves> { new VariantShelves { VariantId = keptId, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelf.StoreEntryId, Levels = new List<int> { 2, 5 } } } }, new VariantShelves { VariantId = movedId, Shelves = new List<ShelfPlacement> { new ShelfPlacement { ShelfId = shelf.StoreEntryId, Levels = new List<int> { 4 } } } } });
+
+        HttpResponseMessage response = await PostEditShelfAsync(client, buildingId, shelf.Id, "B6", "4", "2", "3");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        List<StoreVariant> variants = await factory.Store.GetVariantsAsync(new List<string> { keptId, movedId });
+        Assert.Equal(new List<int> { 2 }, Assert.Single(variants.Single((StoreVariant variant) => variant.Id == keptId).Shelves).Levels);
+        Assert.Empty(Assert.Single(variants.Single((StoreVariant variant) => variant.Id == movedId).Shelves).Levels);
+    }
+
+    [Fact]
     public async Task PostDeleteShelf_DeletesShelfAndEntryAndTakesVariantsOffIt()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -224,7 +243,7 @@ public class ShelfEditorTests
     {
         using IServiceScope scope = factory.Services.CreateScope();
         VariantShelfWriter writer = scope.ServiceProvider.GetRequiredService<VariantShelfWriter>();
-        await writer.ChangeShelvesAsync(new List<string> { variantId }, (List<ShelfPlacement> current) => shelves.Select((Shelf shelf) => new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => shelves.Select((Shelf shelf) => new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
     }
 
     private static async Task<(HttpClient Client, int BuildingId)> CreateBuildingAsync(ShelverWebApplicationFactory factory)

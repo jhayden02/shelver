@@ -87,8 +87,7 @@ A change that would break a rule is refused.
 
 ## Shelf rules
 
-**Status: built,** except moving variants on removed levels to the unplaced area, which comes
-with [shelf view](shelf-view.md) editing, and history.
+**Status: built,** except history.
 
 - A shelf is created anywhere on a floor and can be moved anywhere on that floor. A move keeps
   its ID, tag, history, and variants.
