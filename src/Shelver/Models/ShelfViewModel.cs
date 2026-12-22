@@ -34,6 +34,7 @@ public class ShelfViewModel
     public int FloorNumber { get; set; }
 
     public bool IsEditing { get; set; }
+    public bool IsAdding { get; set; }
     public List<ShelfAppearance> Appearances { get; set; } = new List<ShelfAppearance>();
 
     // This names every shelf by its store entry ID, for listing a variant's other shelves.

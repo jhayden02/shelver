@@ -123,9 +123,7 @@
             drawHandles(readWall(id));
         }
         if (type === "door") {
-            // A double door is hinged at both edges, so only a single door's hinge can move.
             const isDouble = findDoor(id).dataset.kind === "Double";
-            doorActions.querySelector("[data-action='hinge']").disabled = isDouble;
             doorActions.querySelector("[data-action='kind']").textContent = isDouble ? "Make single" : "Make double";
         }
         if (type === "shelf") {

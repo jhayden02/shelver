@@ -47,7 +47,8 @@ visible but faded and cannot be clicked.
      selected wall or door.
    - Doors are single or double. Each sits on a wall and is deleted with it. A selected
      wall's "Add door" places a single door at its middle. Dragging a door slides it along
-     its wall. A selected door's swing side, hinge end, and kind can be flipped.
+     its wall. A selected door can be switched between single and double. A door is drawn
+     as a light gray stretch of its wall.
 3. **Shelves:** "Add shelf" places a shelf in the middle of the floor. Dragging a shelf moves
    it, snapping to the grid, wall faces, and other shelves' edges. A selected shelf's fields
    can be changed, and it can be rotated or deleted.

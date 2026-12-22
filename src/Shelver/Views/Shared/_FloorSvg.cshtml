@@ -31,28 +31,14 @@
     {
         foreach (Door door in wall.Doors)
         {
-            // Inside the outer group the wall runs along the positive x axis from (0, 0), and
-            // the left side of the wall is negative y. The inner group moves the origin to the
-            // door's center, so sliding the door changes only its translation.
-            int swingDirection = door.SwingSide == DoorSwingSide.Left ? -1 : 1;
-            int singleClosingDirection = door.HingeEnd == DoorHingeEnd.Start ? 1 : -1;
+            // Inside the outer group the wall runs along the positive x axis from (0, 0). The
+            // inner group moves the origin to the door's center, so sliding the door changes
+            // only its translation.
             double halfWidth = door.WidthMm / 2.0;
-
-            // Each leaf is its hinge's position and the direction the leaf closes toward. A
-            // double door's leaves are hinged at both edges and close toward the middle.
-            List<(double HingeX, int ClosingDirection)> leaves = door.Kind == DoorKind.Double
-                ? new List<(double HingeX, int ClosingDirection)> { (-halfWidth, 1), (halfWidth, -1) }
-                : new List<(double HingeX, int ClosingDirection)> { (-singleClosingDirection * halfWidth, singleClosingDirection) };
 
             <g class="door" data-wall-id="@wall.Id" data-door-id="@door.Id" data-kind="@door.Kind" data-offset="@door.OffsetMm" data-width="@door.WidthMm" transform="translate(@SvgNumber(wall.StartX) @SvgNumber(wall.StartY)) rotate(@SvgNumber(wall.AngleDegrees))">
                 <g class="door-body" transform="translate(@SvgNumber(door.OffsetMm) 0)">
-                    <rect class="door-opening" x="@SvgNumber(-halfWidth)" y="@SvgNumber(-Wall.ThicknessMm / 2.0 - 10)" width="@SvgNumber(door.WidthMm)" height="@SvgNumber(Wall.ThicknessMm + 20)" />
-                    @foreach ((double HingeX, int ClosingDirection) leaf in leaves)
-                    {
-                        double latchX = leaf.HingeX + leaf.ClosingDirection * Door.LeafWidthMm;
-                        int arcSweepFlag = swingDirection * leaf.ClosingDirection < 0 ? 1 : 0;
-                        <path class="door-swing" d="M @SvgNumber(leaf.HingeX) 0 L @SvgNumber(leaf.HingeX) @SvgNumber(swingDirection * Door.LeafWidthMm) A @SvgNumber(Door.LeafWidthMm) @SvgNumber(Door.LeafWidthMm) 0 0 @arcSweepFlag @SvgNumber(latchX) 0" />
-                    }
+                    <rect class="door-fill" x="@SvgNumber(-halfWidth)" y="@SvgNumber(-Wall.ThicknessMm / 2.0)" width="@SvgNumber(door.WidthMm)" height="@SvgNumber(Wall.ThicknessMm)" />
                     @* This covers the opening and both sides of the wall, so the door is easy to
                        grab from either side. *@
                     <rect class="door-grab" x="@SvgNumber(-halfWidth)" y="@SvgNumber(-Door.LeafWidthMm)" width="@SvgNumber(door.WidthMm)" height="@SvgNumber(2 * Door.LeafWidthMm)" />

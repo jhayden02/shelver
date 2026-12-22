@@ -255,23 +255,6 @@ public class BuildingsPageTests
         Assert.Equal(expectedOffset, (await LoadDoorsAsync(factory)).Single((Door door) => door.Id == movedDoorId).OffsetMm);
     }
 
-    [Fact]
-    public async Task PostChangeDoor_SwingAndHinge_FlipsBoth()
-    {
-        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
-        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
-        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
-        Building building = await LoadOnlyBuildingAsync(factory);
-        await AddWallAsync(factory, 0, 6000, 15000, 6000, 1000);
-        int doorId = (await LoadDoorsAsync(factory)).Single().Id;
-
-        await PostEditorAsync(client, building.Id, "ChangeDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["change"] = "swing" });
-        await PostEditorAsync(client, building.Id, "ChangeDoor", new Dictionary<string, string> { ["doorId"] = doorId.ToString(), ["change"] = "hinge" });
-
-        Door door = Assert.Single(await LoadDoorsAsync(factory));
-        Assert.Equal((DoorSwingSide.Right, DoorHingeEnd.End), (door.SwingSide, door.HingeEnd));
-    }
-
     [Theory]
     [InlineData(5000, HttpStatusCode.NoContent, DoorKind.Double)]
     [InlineData(2000, HttpStatusCode.BadRequest, DoorKind.Single)]

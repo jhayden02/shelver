@@ -77,6 +77,7 @@ public class ShelfViewTests
 
         Assert.Contains("name=\"selected\"", page);
         Assert.DoesNotContain("variant-tile-details", page);
+        Assert.Contains("class=\"btn btn-edit\" aria-current=\"true\"", page);
     }
 
     [Fact]
@@ -199,10 +200,26 @@ public class ShelfViewTests
         factory.Store.AddVariant("Hammock");
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
 
-        string page = await client.GetStringAsync($"/Shelves/{b6.Id}?edit=true&search=ham");
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}?edit=true&adding=true&search=ham");
 
         Assert.Contains("On C1", page);
         Assert.Contains("On no shelf", page);
+    }
+
+    [Theory]
+    [InlineData("?edit=true", false)]
+    [InlineData("?edit=true&adding=true", true)]
+    [InlineData("?adding=true", false)]
+    public async Task GetShelf_SearchShowsOnlyWhileAdding(string query, bool showsSearch)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}{query}");
+
+        Assert.Equal(showsSearch, page.Contains("Search all variants by title or SKU"));
+        Assert.Equal(showsSearch, page.Contains("shelf-add-done"));
     }
 
     [Fact]
@@ -216,6 +233,7 @@ public class ShelfViewTests
         HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, $"/Shelves/{b6.Id}?edit=true", $"/Shelves/{b6.Id}/Add", new Dictionary<string, string> { ["variantId"] = variantId, ["search"] = "ham" });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Search all variants by title or SKU", await response.Content.ReadAsStringAsync());
         StoreVariant variant = await LoadVariantAsync(factory, variantId);
         Assert.Equal((b6.StoreEntryId, 0, "B6"), (Assert.Single(variant.Shelves).ShelfId, variant.Shelves[0].Levels.Count, variant.LocationText));
     }

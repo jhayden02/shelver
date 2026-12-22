@@ -31,11 +31,6 @@ public class Door
     // This is the distance along the wall from its start point to the door's center.
     public int OffsetMm { get; set; }
 
-    public DoorSwingSide SwingSide { get; set; }
-
-    // A double door is hinged at both ends, so this applies only to a single door.
-    public DoorHingeEnd HingeEnd { get; set; }
-
     public DoorKind Kind { get; set; }
 
     public int WidthMm => Kind == DoorKind.Double ? 2 * LeafWidthMm : LeafWidthMm;

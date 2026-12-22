@@ -37,9 +37,17 @@
   --color-button: #dfdfdf;
   --color-button-hover: #d0d0d0;
   --color-button-active: #b8b8b8;
+  --color-group: #b0b0b0;
+  --color-level: #ffffe1;
+  --color-destructive-button: #f0c0c0;
+  --color-destructive-button-hover: #e5aeae;
+  --color-destructive-button-active: #d29292;
   --color-danger: #aa0000;
   --color-danger-hover: #880000;
   --color-danger-active: #660000;
+  --color-edit: #b05800;
+  --color-edit-hover: #904800;
+  --color-edit-active: #703800;
   --color-success-background: #e0f0e0;
   --color-success-text: #004000;
   --color-danger-background: #f8e0e0;
@@ -76,7 +84,8 @@ html {
 }
 
 /* Bootstrap's default blue, grey, and red buttons are replaced with flat buttons in the same
-   style as the rest of the page. */
+   style as the rest of the page. Outline buttons are the plain grey button, and the outline
+   danger button differs from it only by a faint red-grey fill as light as the grey. */
 .btn-primary {
   --bs-btn-color: var(--color-text-on-dark);
   --bs-btn-bg: var(--color-primary);
@@ -93,7 +102,10 @@ html {
 }
 
 .btn-secondary,
-.btn-light {
+.btn-light,
+.btn-outline-primary,
+.btn-outline-secondary,
+.btn-outline-danger {
   --bs-btn-color: var(--color-text);
   --bs-btn-bg: var(--color-button);
   --bs-btn-border-color: var(--color-border);
@@ -106,6 +118,25 @@ html {
   --bs-btn-disabled-color: var(--color-text);
   --bs-btn-disabled-bg: var(--color-button);
   --bs-btn-disabled-border-color: var(--color-border);
+}
+
+.btn-outline-danger {
+  --bs-btn-bg: var(--color-destructive-button);
+  --bs-btn-hover-bg: var(--color-destructive-button-hover);
+  --bs-btn-active-bg: var(--color-destructive-button-active);
+  --bs-btn-disabled-bg: var(--color-destructive-button);
+}
+
+/* The current pill is filled in the primary color, like the shelf view's View switch. */
+.nav-pills {
+  --bs-nav-link-color: var(--color-text);
+  --bs-nav-link-hover-color: var(--color-text);
+  --bs-nav-pills-link-active-color: var(--color-text-on-dark);
+  --bs-nav-pills-link-active-bg: var(--color-primary);
+}
+
+.nav-pills .nav-link:not(.active):hover {
+  background-color: var(--color-button-hover);
 }
 
 .btn-danger {
@@ -121,6 +152,20 @@ html {
   --bs-btn-disabled-color: var(--color-text-on-dark);
   --bs-btn-disabled-bg: var(--color-danger);
   --bs-btn-disabled-border-color: var(--color-border);
+}
+
+/* This marks the shelf view's Edit mode, apart from the primary color of View and the danger
+   color of Remove. */
+.btn-edit {
+  --bs-btn-color: var(--color-text-on-dark);
+  --bs-btn-bg: var(--color-edit);
+  --bs-btn-border-color: var(--color-border);
+  --bs-btn-hover-color: var(--color-text-on-dark);
+  --bs-btn-hover-bg: var(--color-edit-hover);
+  --bs-btn-hover-border-color: var(--color-border);
+  --bs-btn-active-color: var(--color-text-on-dark);
+  --bs-btn-active-bg: var(--color-edit-active);
+  --bs-btn-active-border-color: var(--color-border);
 }
 
 .alert-success {
@@ -183,13 +228,14 @@ body {
   font-size: 1.5rem;
 }
 
-/* The door openings are painted in the background color to cut gaps into the walls, so both
-   colors are defined once here. The empty state shares them so it looks like a blank floor. */
+/* The floor's colors are defined once here. The empty state shares them so it looks like a
+   blank floor. */
 .building,
 .building-empty {
   --building-background: var(--color-surface);
   --building-line: #333333;
   --building-shelf: #e6e6e6;
+  --building-door: #c8c8c8;
   background-color: var(--building-background);
   border: 1px solid var(--color-border-subtle);
 }
@@ -321,8 +367,8 @@ body:has(.floor-fit) main {
   cursor: move;
 }
 
-.building .door.selected .door-swing {
-  stroke: var(--color-link);
+.building .door.selected .door-fill {
+  fill: var(--color-link);
 }
 
 /* Shelf outlines are sized in screen pixels, so they read the same at any zoom. The name
@@ -360,14 +406,8 @@ body:has(.floor-fit) main {
   stroke: var(--color-link);
 }
 
-.building .door-opening {
-  fill: var(--building-background);
-}
-
-.building .door-swing {
-  fill: none;
-  stroke: var(--building-line);
-  stroke-width: 20px;
+.building .door-fill {
+  fill: var(--building-door);
 }
 
 .page-title {
@@ -427,9 +467,30 @@ a:hover {
   margin: 0 auto;
 }
 
-.shelf-level {
-  margin-top: 1rem;
+/* The shelf, with its title, action bar, and search, is one slightly darker box. */
+.shelf-group {
+  padding: 0.75rem;
+  background-color: var(--color-group);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.shelf-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding: 0.75rem;
   background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.shelf-add p {
+  margin: 0;
+}
+
+.shelf-level {
+  margin-top: 0.75rem;
+  background-color: var(--color-level);
   border: 1px solid var(--color-border-subtle);
 }
 
@@ -580,7 +641,7 @@ a:hover {
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.5rem 0;
-  background-color: var(--color-background);
+  background-color: var(--color-group);
 }
 
 .shelf-actions label:has(input:checked) {
@@ -599,6 +660,14 @@ a:hover {
 
 .shelf-actions .mode-cancel {
   display: none;
+}
+
+/* Add acts on no selection, so it is greyed out while anything is selected. While adding,
+   everything but the search and its Done is greyed out. */
+.shelf-view:has(.variant-select input:checked) .shelf-add-open,
+.shelf-view.is-adding :is(.shelf-mode, .shelf-remove, .mode-choice, .variant-tile) {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 /* A level's heading is a button, but reads as plain text until variants are selected and
@@ -639,7 +708,7 @@ a:hover {
   pointer-events: none;
 }
 
-.shelf-view:has(.variant-select input:checked):has(input[name="mode"]:not([value=""]):checked) :is(.shelf-add, .shelf-done, .shelf-remove, .mode-choice, .variant-tile) {
+.shelf-view:has(.variant-select input:checked):has(input[name="mode"]:not([value=""]):checked) :is(.shelf-mode, .shelf-remove, .mode-choice, .variant-tile) {
   opacity: 0.4;
   pointer-events: none;
 }

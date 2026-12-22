@@ -47,7 +47,7 @@ public class ShelvesController : Controller
     }
 
     [HttpGet("Shelves/{id:int}")]
-    public async Task<IActionResult> Show(int id, bool edit = false, string? search = null)
+    public async Task<IActionResult> Show(int id, bool edit = false, bool adding = false, string? search = null)
     {
         Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
         if (shelf == null)
@@ -62,6 +62,7 @@ public class ShelvesController : Controller
             BuildingId = floor.BuildingId,
             FloorNumber = floor.Number,
             IsEditing = edit,
+            IsAdding = edit && adding,
             Search = search,
             Problem = TempData[ProblemKey] as string,
             ShelfNamesByEntryId = await _database.Shelves.ToDictionaryAsync((Shelf candidate) => candidate.StoreEntryId, (Shelf candidate) => candidate.Name)
@@ -70,7 +71,7 @@ public class ShelvesController : Controller
         {
             List<StoreVariant> variants = shelf.StoreEntryId == "" ? new List<StoreVariant>() : await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
             model.Appearances = variants.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).SelectMany((StoreVariant variant) => ToAppearances(variant, shelf.StoreEntryId)).ToList();
-            if (edit && !string.IsNullOrWhiteSpace(search))
+            if (model.IsAdding && !string.IsNullOrWhiteSpace(search))
             {
                 List<StoreVariant> found = await _store.SearchVariantsAsync(search.Trim());
                 model.SearchResults = found.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).Take(MaxSearchResults).ToList();
@@ -124,7 +125,7 @@ public class ShelvesController : Controller
         }
         ShelfChangeResult result = await _writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
         KeepProblem(result, 1);
-        return RedirectToAction(nameof(Show), new { id, edit = true, search });
+        return RedirectToAction(nameof(Show), new { id, edit = true, adding = true, search });
     }
 
     // The change receives a variant's levels on this shelf and the levels selected for it,

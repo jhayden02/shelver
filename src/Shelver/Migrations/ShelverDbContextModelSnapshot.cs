@@ -166,16 +166,10 @@ namespace Shelver.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("HingeEnd")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("OffsetMm")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("SwingSide")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("WallId")

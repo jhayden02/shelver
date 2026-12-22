@@ -3,26 +3,16 @@
     ViewData["Title"] = Model.Shelf.Name;
 }
 
-<div class="shelf-view">
-    @* The back link is off while editing, so an edit is always ended with Done. *@
-    @if (Model.IsEditing)
-    {
-        <p class="text-muted">Back to floor</p>
-    }
-    else
-    {
-        <p><a asp-controller="Home" asp-action="Index" asp-route-building="@Model.BuildingId" asp-route-floor="@Model.FloorNumber">Back to floor</a></p>
-    }
+<div class="shelf-view@(Model.IsAdding ? " is-adding" : "")">
+    @* Every change is saved as it is made, so the back link works in either mode. The switch
+       shows both modes, with the current one filled in its own color. *@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <h1 class="page-title mb-0 me-auto">Shelf @Model.Shelf.Name</h1>
-        @if (Model.IsEditing)
-        {
-            <a class="btn btn-primary shelf-done" asp-action="Show" asp-route-id="@Model.Shelf.Id">Done</a>
-        }
-        else
-        {
-            <a class="btn btn-primary" asp-action="Show" asp-route-id="@Model.Shelf.Id" asp-route-edit="true">Edit</a>
-        }
+        <a class="me-auto" asp-controller="Home" asp-action="Index" asp-route-building="@Model.BuildingId" asp-route-floor="@Model.FloorNumber">Back to floor</a>
+        <span id="shelf-mode-label">Shelf mode</span>
+        <div class="btn-group shelf-mode" role="group" aria-labelledby="shelf-mode-label">
+            <a class="btn @(Model.IsEditing ? "btn-secondary" : "btn-primary")" aria-current="@(Model.IsEditing ? null : "true")" asp-action="Show" asp-route-id="@Model.Shelf.Id">View</a>
+            <a class="btn @(Model.IsEditing ? "btn-edit" : "btn-secondary")" aria-current="@(Model.IsEditing ? "true" : null)" asp-action="Show" asp-route-id="@Model.Shelf.Id" asp-route-edit="true">Edit</a>
+        </div>
     </div>
 
     @if (Model.Problem != null)
@@ -30,73 +20,90 @@
         <p class="alert alert-danger" role="alert">@Model.Problem</p>
     }
 
-    @if (Model.IsEditing)
-    {
-        <div class="shelf-add">
-            @* Searching reloads the page with the results. Each result is added on its own. *@
-            <form asp-action="Show" asp-route-id="@Model.Shelf.Id" method="get" class="d-flex gap-2 mb-2">
-                <input type="hidden" name="edit" value="true" />
-                <input name="search" value="@Model.Search" class="form-control" placeholder="Title or SKU" aria-label="Search variants to add" />
-                <button type="submit" class="btn btn-outline-primary">Search</button>
-            </form>
-            @if (!string.IsNullOrWhiteSpace(Model.Search))
-            {
-                @if (Model.SearchResults.Count == 0)
-                {
-                    <p>No variants match.</p>
-                }
-                <ul class="variant-list mb-2">
-                    @foreach (StoreVariant variant in Model.SearchResults)
-                    {
-                        bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
-                        List<string> shelfNames = variant.Shelves.Select((ShelfPlacement placement) => Model.ShelfNamesByEntryId.GetValueOrDefault(placement.ShelfId)).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
-                        <li class="variant-row">
-                            <partial name="_VariantSummary" model="variant" />
-                            <div class="variant-shelves">@(shelfNames.Count == 0 ? "On no shelf" : $"On {string.Join(", ", shelfNames)}")</div>
-                            <form asp-action="Add" asp-route-id="@Model.Shelf.Id" method="post">
-                                <input type="hidden" name="variantId" value="@variant.Id" />
-                                <input type="hidden" name="search" value="@Model.Search" />
-                                <button type="submit" class="btn btn-outline-primary" disabled="@isHere">@(isHere ? "Here" : "Add")</button>
-                            </form>
-                        </li>
-                    }
-                </ul>
-                @if (Model.HasMoreSearchResults)
-                {
-                    <p>Showing the first 50. Narrow the search to see the rest.</p>
-                }
-            }
-        </div>
-    }
+    <div class="shelf-group">
+        <h1 class="page-title mb-0">Shelf @Model.Shelf.Name</h1>
 
-    @* While editing, the whole shelf is one form. Move, Copy, Cancel, and Remove selected are
-       in one bar above the levels, greyed out until variants are selected. With Move or Copy
-       chosen, each level's heading becomes a button that posts the selection, the choice, and
-       that level, and nothing else responds except Cancel, which takes the choice back. *@
-    <form asp-action="Place" asp-route-id="@Model.Shelf.Id" method="post">
+        @* While editing, Add, Remove, Move, Copy, and Cancel are in one bar above the levels.
+           The levels are a form of their own, so the bar's fields name it, which leaves the
+           search below the bar free to hold forms of its own. Move, Copy, and Remove are greyed
+           out until variants are selected, and Add until none are. With Move or Copy chosen,
+           each level's heading becomes a button that posts the selection, the choice, and that
+           level, and nothing else responds except Cancel, which takes the choice back. *@
         @if (Model.IsEditing)
         {
             <div class="shelf-actions">
-                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="move" class="visually-hidden" />Move</label>
-                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="copy" class="visually-hidden" />Copy</label>
-                <label class="btn btn-outline-secondary mode-cancel"><input type="radio" name="mode" value="" class="visually-hidden" />Cancel</label>
-                <button type="submit" class="btn btn-outline-danger shelf-remove" formaction="@Url.Action("Remove", new { id = Model.Shelf.Id })">Remove selected</button>
+                @if (Model.IsAdding)
+                {
+                    <a class="btn btn-primary shelf-add-done" asp-action="Show" asp-route-id="@Model.Shelf.Id" asp-route-edit="true">Done</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-primary shelf-add-open" asp-action="Show" asp-route-id="@Model.Shelf.Id" asp-route-edit="true" asp-route-adding="true">Add</a>
+                }
+                <button type="submit" form="shelf-place" class="btn btn-outline-danger shelf-remove" formaction="@Url.Action("Remove", new { id = Model.Shelf.Id })">Remove</button>
+                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="move" form="shelf-place" class="visually-hidden" />Move</label>
+                <label class="btn btn-outline-primary mode-choice"><input type="radio" name="mode" value="copy" form="shelf-place" class="visually-hidden" />Copy</label>
+                <label class="btn btn-outline-secondary mode-cancel"><input type="radio" name="mode" value="" form="shelf-place" class="visually-hidden" />Cancel</label>
             </div>
         }
-        @for (int level = Model.Shelf.LevelCount; level >= 1; level--)
+
+        @* While adding, the search stays open until Done, and everything else is greyed out.
+           Searching reloads the page with the results. Each result is added on its own. *@
+        @if (Model.IsAdding)
         {
-            <section class="shelf-level">
-                @{ LevelHeader($"Level {level}", level, ""); }
-                @{ await AppearanceList(Model.AppearancesOnLevel(level)); }
-            </section>
+            <div class="shelf-add">
+                <form asp-action="Show" asp-route-id="@Model.Shelf.Id" method="get" class="d-flex gap-2">
+                    <input type="hidden" name="edit" value="true" />
+                    <input type="hidden" name="adding" value="true" />
+                    <input name="search" value="@Model.Search" class="form-control" placeholder="Search all variants by title or SKU" aria-label="Search all variants to add" />
+                    <button type="submit" class="btn btn-outline-primary">Search</button>
+                </form>
+                @if (!string.IsNullOrWhiteSpace(Model.Search))
+                {
+                    @if (Model.SearchResults.Count == 0)
+                    {
+                        <p>No variants match.</p>
+                    }
+                    <ul class="variant-list">
+                        @foreach (StoreVariant variant in Model.SearchResults)
+                        {
+                            bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
+                            List<string> shelfNames = variant.Shelves.Select((ShelfPlacement placement) => Model.ShelfNamesByEntryId.GetValueOrDefault(placement.ShelfId)).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
+                            <li class="variant-row">
+                                <partial name="_VariantSummary" model="variant" />
+                                <div class="variant-shelves">@(shelfNames.Count == 0 ? "On no shelf" : $"On {string.Join(", ", shelfNames)}")</div>
+                                <form asp-action="Add" asp-route-id="@Model.Shelf.Id" method="post">
+                                    <input type="hidden" name="variantId" value="@variant.Id" />
+                                    <input type="hidden" name="search" value="@Model.Search" />
+                                    <button type="submit" class="btn btn-outline-primary" disabled="@isHere">@(isHere ? "Here" : "Add")</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                    @if (Model.HasMoreSearchResults)
+                    {
+                        <p>Showing the first 50. Narrow the search to see the rest.</p>
+                    }
+                }
+            </div>
         }
-        <section class="shelf-level">
-            @* Copying to the unplaced area would change nothing, so it is a target only for
-               Move. *@
-            @{ LevelHeader("Unplaced", 0, "unplaced-target"); }
-            @{ await AppearanceList(Model.AppearancesOnLevel(0)); }
-        </section>
-    </form>
+
+        <form id="shelf-place" asp-action="Place" asp-route-id="@Model.Shelf.Id" method="post">
+            @for (int level = Model.Shelf.LevelCount; level >= 1; level--)
+            {
+                <section class="shelf-level">
+                    @{ LevelHeader($"Level {level}", level, ""); }
+                    @{ await AppearanceList(Model.AppearancesOnLevel(level)); }
+                </section>
+            }
+            <section class="shelf-level">
+                @* Copying to the unplaced area would change nothing, so it is a target only for
+                   Move. *@
+                @{ LevelHeader("Unplaced", 0, "unplaced-target"); }
+                @{ await AppearanceList(Model.AppearancesOnLevel(0)); }
+            </section>
+        </form>
+    </div>
 </div>
 
 @functions {

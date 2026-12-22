@@ -205,8 +205,7 @@ public class BuildingsController : Controller
         return await SaveIfAllowedAsync(editor.Floor);
     }
 
-    // The change is "swing" to flip the side the door opens toward, "hinge" to move a single
-    // door's hinge to the other edge, or "kind" to switch between single and double.
+    // The only change is "kind", which switches the door between single and double.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangeDoor(int id, int floor, int doorId, string change)
@@ -217,21 +216,12 @@ public class BuildingsController : Controller
         {
             return NotFound();
         }
-        Door changed = wall.Doors.Single((Door door) => door.Id == doorId);
-        switch (change)
+        if (change != "kind")
         {
-            case "swing":
-                changed.SwingSide = changed.SwingSide == DoorSwingSide.Left ? DoorSwingSide.Right : DoorSwingSide.Left;
-                break;
-            case "hinge":
-                changed.HingeEnd = changed.HingeEnd == DoorHingeEnd.Start ? DoorHingeEnd.End : DoorHingeEnd.Start;
-                break;
-            case "kind":
-                changed.Kind = changed.Kind == DoorKind.Single ? DoorKind.Double : DoorKind.Single;
-                break;
-            default:
-                return BadRequest($"\"{change}\" is not a door change.");
+            return BadRequest($"\"{change}\" is not a door change.");
         }
+        Door changed = wall.Doors.Single((Door door) => door.Id == doorId);
+        changed.Kind = changed.Kind == DoorKind.Single ? DoorKind.Double : DoorKind.Single;
         return await SaveIfAllowedAsync(editor.Floor);
     }
 
