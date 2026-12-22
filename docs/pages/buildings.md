@@ -34,10 +34,10 @@ Everything here except the number of floors can be changed later.
 
 ## Editor
 
-**Status: built,** except fading other steps' layers, and locks.
+**Status: built,** except locks.
 
-Edits one floor at a time, with a floor picker, in three steps. Layers from other steps stay
-visible but faded and cannot be clicked.
+Edits one floor at a time, scaled to fit the screen, with floor links when there is more than
+one floor. It has three sections:
 
 1. **Size:** the floor's width and height.
 2. **Walls and doors:**
@@ -53,8 +53,8 @@ visible but faded and cannot be clicked.
    it, snapping to the grid, wall faces, and other shelves' edges. A selected shelf's fields
    can be changed, and it can be rotated or deleted.
 
-Dragging and resizing use one hand-written script on the server-rendered SVG; each change is
-saved through a controller action.
+Dragging and resizing use one hand-written script. See
+[architecture.md](../architecture.md#stack).
 
 ### Rules
 
@@ -68,7 +68,8 @@ A change that would break a rule is refused.
 ### Locks
 
 - Opening a building in the editor locks it to one Administrator. Every shelf view in the
-  building shows "Building being edited by <name>", with Edit and Mark audited disabled.
+  building shows "Building being edited by <name>", with its Edit mode and Mark audited
+  disabled.
 - The editor cannot be opened while any shelf in the building is being edited.
 - Closing the editor releases the lock. After 5 minutes without an action, the editor closes
   and releases it.

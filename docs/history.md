@@ -7,8 +7,8 @@ when they were last checked.
 
 **Status: planned.**
 
-Every change shelver makes to a shelf's contents is recorded: a variant moved, added, or
-removed. Each entry stores what changed, on which shelf, when, and who made it.
+Every change shelver makes to a shelf's contents is recorded: a variant added, removed,
+moved, or copied. Each entry stores what changed, on which shelf, when, and who made it.
 
 - "Last adjusted" for a shelf comes from its most recent entry.
 - Edits do not require an audit.

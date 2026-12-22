@@ -15,12 +15,14 @@ Unsettled decisions are tracked as GitHub issues.
 
 ## Purpose
 
-shelver is a visual frontend over a Shopify store's inventory. It shows where
-shelves physically are in a building and which inventory sits on each shelf, so users can:
+shelver is a visual frontend over a Shopify store's inventory. Its main purpose is to keep
+each variant's [printable location](data.md#shelves-in-shopify) current: a plain text field
+that any other app can read, mostly packing slip printers. It also shows where shelves
+physically are in a building and which variants sit on each shelf, so users can:
 
-- Find which shelf holds an item of inventory.
+- Find which shelf holds a variant.
 - Audit a shelf by comparing it, level by level, against what the store says is on it.
-- Move inventory between shelves, and rearrange shelves, without editing items by hand in the
+- Change a shelf's variants, and rearrange shelves, without editing variants by hand in the
   store.
 
 The store remains the system of record for inventory. shelver adds the spatial knowledge the
@@ -52,7 +54,8 @@ store does not have and also enforces a certain way of interacting with the inve
   [data.md](data.md#shelves-in-shopify).
 - **Unplaced:** a variant the store lists on a shelf without a level.
 - **No location:** a variant the store lists on no shelf at all.
-- **Edit:** moving, adding, or removing variants on a shelf.
+- **Edit:** the shelf view's Edit mode, for adding, removing, moving, and copying variants on
+  a shelf. Variants are only ever changed from a shelf view.
 - **Audit:** a recorded confirmation by one user that a shelf matches shelver at that moment.
 
 ## Documents
@@ -66,6 +69,6 @@ store does not have and also enforces a certain way of interacting with the inve
   - [Home](pages/home.md)
   - [Shelf view](pages/shelf-view.md)
   - [Users](pages/users.md)
-- Designs:
+- Early designs, kept for reference:
   - [Site Wireframe](designs/site_wireframe.drawio.png)
   - [Home View](designs/home_view.drawio.png)

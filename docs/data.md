@@ -116,11 +116,12 @@ variants from the store each time it is opened.**
   Shopify refuses empty text, so an empty printable location is deleted in the same request
   and is deleted even if the rest of the group is refused. The first group that fails stops
   the rest, and shelver reports which variants were written and which were not.
-- A shelf's contents are changed only by the user [editing](pages/shelf-view.md#editing) it,
-  and a building's shelves only while no one is editing them.
+- A shelf's contents are changed by the user [editing](pages/shelf-view.md#editing) it, and
+  by the [building editor](pages/buildings.md#shelf-rules) when the shelf is renamed, loses
+  levels, or is deleted. A building's shelves change only while no one is editing them.
 - Writes run one at a time. A variant on several shelves can be edited from each of them at
   once, and every write changes its whole list.
-- shelver refreshes products and quantities from the store when a floor or shelf is opened. It
+- shelver reads products and quantities from the store each time a shelf view is opened. It
   does not receive push notifications, because a locally hosted install has no public address
   for webhooks.
 - Loading a save overwrites every location field from the save. See

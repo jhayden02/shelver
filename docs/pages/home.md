@@ -12,8 +12,10 @@ and Administrators. Designed for a tablet.
 - Links choose a building and floor, as `/?building={id}&floor={number}`, so the back button
   works. The default is floor 1 of the first building by name. Buildings appear as soon as
   they are created.
+- Floor links show only when the building has more than one floor.
 - The floor is drawn with its walls, doors, and shelves, as in the
-  [Buildings editor](buildings.md). Tapping a shelf opens its [shelf view](shelf-view.md).
+  [Buildings editor](buildings.md), scaled to fit the screen. Tapping a shelf opens its
+  [shelf view](shelf-view.md).
 - Shelves can be listed and sorted by last adjusted or last audited, from
   [history](../history.md).
 

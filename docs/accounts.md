@@ -10,7 +10,7 @@ database.
 | | Auditor | Administrator |
 |---|---|---|
 | Home, product search, No location list | Yes | Yes |
-| Shelf view: move, add, and remove variants | Yes | Yes |
+| Shelf view: add, remove, move, and copy variants | Yes | Yes |
 | Mark shelves audited | Yes | Yes |
 | Buildings: create, delete, edit structure | No | Yes |
 | Shelves: add, move, rename, delete, change levels | No | Yes |
