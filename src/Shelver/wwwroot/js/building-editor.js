@@ -1,7 +1,7 @@
 // This makes the walls, doors, and shelves in the building editor interactive. Every position is in the
 // floor's own coordinates, in whole millimeters, the same units as the floor's SVG view box.
 // Drags are saved when they end; if the server refuses one, what moved goes back where it was.
-// Other changes reload the page, which keeps the same wall, door, or shelf selected.
+// Other changes reload the page, which selects the changed wall, door, or shelf.
 (function () {
     "use strict";
 
@@ -22,11 +22,10 @@
     const urls = editor.dataset;
     const svg = editor.querySelector("svg.building");
     const message = document.getElementById("editor-message");
-    const wallActions = document.getElementById("wall-actions");
-    const doorActions = document.getElementById("door-actions");
-    const shelfActions = document.getElementById("shelf-actions");
-    const addShelfForm = document.getElementById("add-shelf-form");
-    const editShelfForm = document.getElementById("edit-shelf-form");
+    const structureActions = document.getElementById("structure-actions");
+    const shelfForm = document.getElementById("shelf-form");
+    const shelfSubmit = document.getElementById("shelf-submit");
+    const rotateButton = shelfForm.querySelector("[data-action='rotate']");
     const token = document.querySelector("input[name='__RequestVerificationToken']").value;
     const floorBox = svg.viewBox.baseVal;
 
@@ -35,7 +34,9 @@
     svg.appendChild(handles);
 
     // The selection is null, or a wall, door, or shelf: { type: "wall", "door", or "shelf", id }.
+    // The shelf panel is closed, adding a new shelf, or changing the selected one.
     let selection = null;
+    let shelfPanel = "closed";
     let drag = null;
 
     function readWall(wallId) {
@@ -104,7 +105,33 @@
         }
     }
 
+    function actionButton(action) {
+        return structureActions.querySelector(`[data-action='${action}']`);
+    }
+
+    // The panel opens empty with Add for a new shelf, or filled from the selected shelf with
+    // Save and Rotate.
+    function openShelfPanel(mode, shelf) {
+        shelfPanel = mode;
+        shelfForm.hidden = false;
+        shelfSubmit.textContent = mode === "add" ? "Add" : "Save";
+        rotateButton.hidden = mode !== "edit";
+        shelfForm.elements.Name.value = shelf === null ? "" : shelf.dataset.name;
+        shelfForm.elements.WidthFeet.value = shelf === null ? "" : toFeet(shelf.dataset.width);
+        shelfForm.elements.DepthFeet.value = shelf === null ? "" : toFeet(shelf.dataset.depth);
+        shelfForm.elements.LevelCount.value = shelf === null ? "" : shelf.dataset.levels;
+    }
+
+    function closeShelfPanel() {
+        shelfPanel = "closed";
+        shelfForm.hidden = true;
+    }
+
+    // Each button is enabled only for what it acts on. Selecting a shelf opens its panel, and
+    // selecting anything else closes the panel. Selecting the same shelf again, as when it is
+    // dragged, keeps any changes typed into the panel.
     function select(type, id) {
+        const isSameShelf = type === "shelf" && selection !== null && selection.type === "shelf" && selection.id === id;
         selection = type === null ? null : { type: type, id: id };
         for (const line of svg.querySelectorAll(".wall")) {
             line.classList.toggle("selected", type === "wall" && line.dataset.wallId === id);
@@ -115,23 +142,25 @@
         for (const shelf of svg.querySelectorAll(".shelf")) {
             shelf.classList.toggle("selected", type === "shelf" && shelf.dataset.shelfId === id);
         }
-        wallActions.hidden = type !== "wall";
-        doorActions.hidden = type !== "door";
-        shelfActions.hidden = type !== "shelf";
+        actionButton("add-door").disabled = type !== "wall";
+        actionButton("delete").disabled = type === null;
+        const kind = type === "door" ? findDoor(id).dataset.kind : null;
+        for (const [action, doorKind] of [["single", "Single"], ["double", "Double"]]) {
+            const button = actionButton(action);
+            button.disabled = type !== "door";
+            button.classList.toggle("btn-primary", kind === doorKind);
+            button.classList.toggle("btn-secondary", kind !== doorKind);
+        }
         handles.replaceChildren();
         if (type === "wall") {
             drawHandles(readWall(id));
         }
-        if (type === "door") {
-            const isDouble = findDoor(id).dataset.kind === "Double";
-            doorActions.querySelector("[data-action='kind']").textContent = isDouble ? "Make single" : "Make double";
-        }
         if (type === "shelf") {
-            const shelf = findShelf(id);
-            editShelfForm.elements.Name.value = shelf.dataset.name;
-            editShelfForm.elements.WidthFeet.value = toFeet(shelf.dataset.width);
-            editShelfForm.elements.DepthFeet.value = toFeet(shelf.dataset.depth);
-            editShelfForm.elements.LevelCount.value = shelf.dataset.levels;
+            if (!isSameShelf) {
+                openShelfPanel("edit", findShelf(id));
+            }
+        } else {
+            closeShelfPanel();
         }
     }
 
@@ -281,49 +310,57 @@
         location.reload();
     }
 
-    async function runAction(action) {
-        if (selection === null) {
-            return;
-        }
+    async function deleteSelection() {
         const id = selection.id;
         if (selection.type === "shelf") {
-            if (action === "rotate" && await send(urls.rotateShelfUrl, { shelfId: id })) {
-                reloadSelecting("shelf", id);
-            } else if (action === "delete" && confirm(`Delete shelf ${findShelf(id).dataset.name}? Any variants on it are taken off it.`) && await send(urls.deleteShelfUrl, { shelfId: id })) {
+            if (confirm(`Delete shelf ${findShelf(id).dataset.name}? Any variants on it are taken off it.`) && await send(urls.deleteShelfUrl, { shelfId: id })) {
                 reloadSelecting(null, null);
             }
-        } else if (selection.type === "wall") {
-            if (action === "add-door" && await send(urls.addDoorUrl, { wallId: id })) {
-                reloadSelecting("wall", id);
-            } else if (action === "delete" && await send(urls.deleteWallUrl, { wallId: id })) {
-                reloadSelecting(null, null);
-            }
-        } else if (action === "delete") {
-            if (await send(urls.deleteDoorUrl, { doorId: id })) {
-                reloadSelecting(null, null);
-            }
-        } else if (await send(urls.changeDoorUrl, { doorId: id, change: action })) {
-            reloadSelecting("door", id);
+        } else if (await send(selection.type === "wall" ? urls.deleteWallUrl : urls.deleteDoorUrl, selection.type === "wall" ? { wallId: id } : { doorId: id })) {
+            reloadSelecting(null, null);
         }
     }
 
-    for (const button of document.querySelectorAll("#wall-actions [data-action], #door-actions [data-action], #shelf-actions [data-action]")) {
+    // Disabled buttons send no clicks, so each action can rely on what is selected.
+    async function runAction(action) {
+        if (action === "add-wall") {
+            const response = await send(urls.addWallUrl, {});
+            if (response !== null) {
+                reloadSelecting("wall", String(await response.json()));
+            }
+        } else if (action === "add-shelf") {
+            select(null, null);
+            openShelfPanel("add", null);
+        } else if (action === "cancel") {
+            select(null, null);
+            closeShelfPanel();
+        } else if (action === "delete" && selection !== null) {
+            await deleteSelection();
+        } else if (action === "add-door" && await send(urls.addDoorUrl, { wallId: selection.id })) {
+            reloadSelecting("wall", selection.id);
+        } else if ((action === "single" || action === "double") && findDoor(selection.id).dataset.kind.toLowerCase() !== action && await send(urls.changeDoorUrl, { doorId: selection.id, change: "kind" })) {
+            reloadSelecting("door", selection.id);
+        } else if (action === "rotate" && await send(urls.rotateShelfUrl, { shelfId: selection.id })) {
+            reloadSelecting("shelf", selection.id);
+        }
+    }
+
+    for (const button of document.querySelectorAll("#structure-actions [data-action], #shelf-form [data-action]")) {
         button.addEventListener("click", () => runAction(button.dataset.action));
     }
 
-    addShelfForm.addEventListener("submit", async (event) => {
+    // The browser refuses to submit while a field is empty or out of its limits, and the
+    // server checks the rest.
+    shelfForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const response = await send(urls.addShelfUrl, Object.fromEntries(new FormData(addShelfForm)));
-        if (response !== null) {
-            reloadSelecting("shelf", String(await response.json()));
-        }
-    });
-
-    editShelfForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const id = selection.id;
-        if (await send(urls.editShelfUrl, { ...Object.fromEntries(new FormData(editShelfForm)), shelfId: id })) {
-            reloadSelecting("shelf", id);
+        const fields = Object.fromEntries(new FormData(shelfForm));
+        if (shelfPanel === "add") {
+            const response = await send(urls.addShelfUrl, fields);
+            if (response !== null) {
+                reloadSelecting("shelf", String(await response.json()));
+            }
+        } else if (await send(urls.editShelfUrl, { ...fields, shelfId: selection.id })) {
+            reloadSelecting("shelf", selection.id);
         }
     });
 

@@ -37,21 +37,27 @@ Everything here except the number of floors can be changed later.
 **Status: built,** except locks.
 
 Edits one floor at a time, scaled to fit the screen, with floor links when there is more than
-one floor. It has three sections:
+one floor. Its controls are in two boxes:
 
-1. **Size:** the floor's width and height.
-2. **Walls and doors:**
+1. **Size:** the floor's width and height, saved only by "Save floor" in its own box at the
+   bottom, so a mistake can be dropped by leaving the page.
+2. **Structures:** "Add wall", "Add door", "Add shelf", a Single/Double switch, and Delete.
+   Each is greyed out unless it applies to what is selected. Every change except a shelf's
+   fields is saved as it is made.
    - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
-     floor. Dragging a wall moves it, and dragging a selected wall's end resizes it. Positions
-     snap to a 6-inch grid, or to the floor's edges and other walls' ends. Delete deletes the
-     selected wall or door.
-   - Doors are single or double. Each sits on a wall and is deleted with it. A selected
-     wall's "Add door" places a single door at its middle. Dragging a door slides it along
-     its wall. A selected door can be switched between single and double. A door is drawn
-     as a light gray stretch of its wall.
-3. **Shelves:** "Add shelf" places a shelf in the middle of the floor. Dragging a shelf moves
-   it, snapping to the grid, wall faces, and other shelves' edges. A selected shelf's fields
-   can be changed, and it can be rotated or deleted.
+     floor and selects it. Dragging a wall moves it, and dragging a selected wall's end
+     resizes it. Positions snap to a 6-inch grid, or to the floor's edges and other walls'
+     ends.
+   - Doors are single or double. Each sits on a wall and is deleted with it. "Add door"
+     places a single door at the middle of the selected wall. Dragging a door slides it along
+     its wall. The switch sets the selected door's kind. A door is drawn as a light gray
+     stretch of its wall.
+   - "Add shelf" opens a panel for the name, width, depth, and levels, with Add and Cancel.
+     Add places the shelf in the middle of the floor. Selecting a shelf opens the same panel
+     filled in, with Save, Rotate, and Cancel. Nothing in the panel is saved until Add or
+     Save. Dragging a shelf moves it, snapping to the grid, wall faces, and other shelves'
+     edges.
+   - Delete, or the Delete key, deletes what is selected.
 
 Dragging and resizing use one hand-written script. See
 [architecture.md](../architecture.md#stack).

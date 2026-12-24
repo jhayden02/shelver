@@ -5,56 +5,76 @@
 
 <div class="row editor-layout">
     <div class="col-md-4 editor-panel">
-        <h2 class="h5">Size</h2>
-        <form asp-action="EditFloor" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="mb-3">
-                <label asp-for="FloorForm.WidthFeet" class="form-label"></label>
-                <input asp-for="FloorForm.WidthFeet" class="form-control" type="number" step="any" />
-                <span asp-validation-for="FloorForm.WidthFeet" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <label asp-for="FloorForm.HeightFeet" class="form-label"></label>
-                <input asp-for="FloorForm.HeightFeet" class="form-control" type="number" step="any" />
-                <span asp-validation-for="FloorForm.HeightFeet" class="text-danger"></span>
-            </div>
-            <button type="submit" class="btn btn-primary">Save floor @Model.Floor.Number</button>
-        </form>
-
-        <h2 class="h5 mt-4">Walls and doors</h2>
-        <p>Drag a wall or door to move it, or drag the ends of a selected wall to resize it. Press Delete to delete what is selected.</p>
-        <form asp-action="AddWall" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
-            <button type="submit" class="btn btn-outline-primary">Add wall</button>
-        </form>
-
-        @* The editor's script shows these buttons for the selected wall or door and sends them. *@
-        <div id="wall-actions" class="d-flex flex-wrap gap-2 mt-2" hidden>
-            <button type="button" class="btn btn-outline-primary" data-action="add-door">Add door</button>
-            <button type="button" class="btn btn-outline-danger" data-action="delete">Delete wall</button>
-        </div>
-        <div id="door-actions" class="d-flex flex-wrap gap-2 mt-2" hidden>
-            <button type="button" class="btn btn-outline-primary" data-action="kind">Make double</button>
-            <button type="button" class="btn btn-outline-danger" data-action="delete">Delete door</button>
-        </div>
-
-        <h2 class="h5 mt-4">Shelves</h2>
-        <p>Drag a shelf to move it. Select a shelf to change, rotate, or delete it. The thick edge is its front.</p>
-        @* The editor's script sends both shelf forms and shows any refusal below them. *@
-        <form id="add-shelf-form">
-            @{ ShelfFields("add-shelf"); }
-            <button type="submit" class="btn btn-outline-primary">Add shelf</button>
-        </form>
-        <div id="shelf-actions" class="mt-3" hidden>
-            <form id="edit-shelf-form">
-                @{ ShelfFields("edit-shelf"); }
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary">Save shelf</button>
-                    <button type="button" class="btn btn-outline-primary" data-action="rotate">Rotate</button>
-                    <button type="button" class="btn btn-outline-danger" data-action="delete">Delete shelf</button>
+        <div class="group-box">
+            <h2 class="h5">Size</h2>
+            @* The floor's size is saved only by the Save button at the bottom, so a mistake can be
+               dropped by leaving the page. *@
+            <form id="floor-form" asp-action="EditFloor" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                <div class="row g-2">
+                    <div class="col">
+                        <label asp-for="FloorForm.WidthFeet" class="form-label"></label>
+                        <input asp-for="FloorForm.WidthFeet" class="form-control" type="number" step="any" />
+                        <span asp-validation-for="FloorForm.WidthFeet" class="text-danger"></span>
+                    </div>
+                    <div class="col">
+                        <label asp-for="FloorForm.HeightFeet" class="form-label"></label>
+                        <input asp-for="FloorForm.HeightFeet" class="form-control" type="number" step="any" />
+                        <span asp-validation-for="FloorForm.HeightFeet" class="text-danger"></span>
+                    </div>
                 </div>
             </form>
         </div>
-        <p id="editor-message" class="text-danger mt-2" role="alert"></p>
+
+        @* The editor's script enables each button for what is selected and sends it. Delete acts
+           on whatever is selected. *@
+        <div class="group-box mt-3">
+            <h2 class="h5">Structures</h2>
+            <p>Drag a wall, door, or shelf to move it, or drag the ends of a selected wall to resize it. The thick edge of a shelf is its front.</p>
+            <div id="structure-actions" class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary" data-action="add-wall">Add wall</button>
+                <button type="button" class="btn btn-outline-primary" data-action="add-door" disabled>Add door</button>
+                <button type="button" class="btn btn-outline-primary" data-action="add-shelf">Add shelf</button>
+                <div class="btn-group" role="group" aria-label="Door kind">
+                    <button type="button" class="btn btn-secondary" data-action="single" disabled>Single</button>
+                    <button type="button" class="btn btn-secondary" data-action="double" disabled>Double</button>
+                </div>
+                <button type="button" class="btn btn-outline-danger" data-action="delete" disabled>Delete</button>
+            </div>
+
+            @* One panel adds a shelf or changes the selected one. Nothing is saved until Add or
+               Save is pressed. *@
+            <form id="shelf-form" class="shelf-panel" hidden>
+                <div class="mb-2">
+                    <label for="shelf-name" class="form-label">Name</label>
+                    <input id="shelf-name" name="Name" class="form-control" maxlength="50" required />
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col">
+                        <label for="shelf-width" class="form-label">Width (ft)</label>
+                        <input id="shelf-width" name="WidthFeet" class="form-control" type="number" step="any" required />
+                    </div>
+                    <div class="col">
+                        <label for="shelf-depth" class="form-label">Depth (ft)</label>
+                        <input id="shelf-depth" name="DepthFeet" class="form-control" type="number" step="any" required />
+                    </div>
+                    <div class="col">
+                        <label for="shelf-levels" class="form-label">Levels</label>
+                        <input id="shelf-levels" name="LevelCount" class="form-control" type="number" step="1" required />
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary" id="shelf-submit">Add</button>
+                    <button type="button" class="btn btn-outline-primary" data-action="rotate">Rotate</button>
+                    <button type="button" class="btn btn-outline-secondary" data-action="cancel">Cancel</button>
+                </div>
+            </form>
+            <p id="editor-message" class="text-danger mt-2 mb-0" role="alert"></p>
+        </div>
+
+        <div class="group-box mt-3">
+            <button type="submit" form="floor-form" class="btn btn-primary">Save floor @Model.Floor.Number</button>
+        </div>
 
         <p class="mt-3"><a asp-action="Index">Back to Buildings</a></p>
     </div>
@@ -62,6 +82,7 @@
         object route = new { id = Model.Building.Id, floor = Model.Floor.Number };
     }
     <div class="col-md-8" id="building-editor"
+         data-add-wall-url="@Url.Action("AddWall", route)"
          data-move-wall-url="@Url.Action("MoveWall", route)"
          data-delete-wall-url="@Url.Action("DeleteWall", route)"
          data-add-door-url="@Url.Action("AddDoor", route)"
@@ -95,32 +116,6 @@
         </div>
     </div>
 </div>
-
-@functions {
-    // Both shelf forms have the same fields. The prefix keeps each field's id unique on the
-    // page, while the names match ShelfFormViewModel.
-    private void ShelfFields(string idPrefix)
-    {
-        <div class="mb-2">
-            <label for="@idPrefix-name" class="form-label">Name</label>
-            <input id="@idPrefix-name" name="Name" class="form-control" maxlength="50" required />
-        </div>
-        <div class="row g-2 mb-2">
-            <div class="col">
-                <label for="@idPrefix-width" class="form-label">Width (ft)</label>
-                <input id="@idPrefix-width" name="WidthFeet" class="form-control" type="number" step="any" required />
-            </div>
-            <div class="col">
-                <label for="@idPrefix-depth" class="form-label">Depth (ft)</label>
-                <input id="@idPrefix-depth" name="DepthFeet" class="form-control" type="number" step="any" required />
-            </div>
-            <div class="col">
-                <label for="@idPrefix-levels" class="form-label">Levels</label>
-                <input id="@idPrefix-levels" name="LevelCount" class="form-control" type="number" step="1" required />
-            </div>
-        </div>
-    }
-}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

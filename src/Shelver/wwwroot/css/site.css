@@ -296,6 +296,15 @@ body:has(.floor-fit) main {
 /* The editor's panel and floor share the screen's height. Side by side, the panel scrolls on
    its own. Stacked on a narrow screen, the two scroll together, and the floor and its links
    fit the height of the scrolling area below the panel. */
+/* Buttons that do not apply to what is selected are greyed out, as in the shelf view. */
+#structure-actions .btn:disabled {
+  opacity: 0.4;
+}
+
+.shelf-panel {
+  margin-top: 0.75rem;
+}
+
 .editor-layout {
   flex: 1;
   min-height: 0;
@@ -467,8 +476,9 @@ a:hover {
   margin: 0 auto;
 }
 
-/* The shelf, with its title, action bar, and search, is one slightly darker box. */
-.shelf-group {
+/* Related controls are grouped in slightly darker boxes, such as the shelf view's shelf and the
+   building editor's Size and Structures. */
+.group-box {
   padding: 0.75rem;
   background-color: var(--color-group);
   border: 1px solid var(--color-border-subtle);

@@ -128,10 +128,11 @@ public class BuildingsPageTests
         await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
         Building building = await LoadOnlyBuildingAsync(factory);
 
-        await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{building.Id}?floor=1", $"/Buildings/AddWall/{building.Id}?floor=1", new Dictionary<string, string>());
+        HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{building.Id}?floor=1", $"/Buildings/AddWall/{building.Id}?floor=1", new Dictionary<string, string>());
 
         Wall wall = Assert.Single(await LoadWallsAsync(factory));
         Assert.Equal((4991, 6096, 14973, 6096), (wall.StartX, wall.StartY, wall.EndX, wall.EndY));
+        Assert.Equal(wall.Id.ToString(), await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

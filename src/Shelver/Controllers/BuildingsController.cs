@@ -122,7 +122,8 @@ public class BuildingsController : Controller
         return RedirectToAction(nameof(Edit), new { id, floor });
     }
 
-    // The new wall runs across the middle half of the floor, so it is always inside it.
+    // The new wall runs across the middle half of the floor, so it is always inside it. The
+    // editor's script calls this and selects the wall by the ID returned.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddWall(int id, int floor)
@@ -134,10 +135,11 @@ public class BuildingsController : Controller
         }
         Floor selectedFloor = editor.Floor;
         int y = selectedFloor.HeightMm / 2;
-        selectedFloor.Walls.Add(new Wall { StartX = selectedFloor.WidthMm / 4, StartY = y, EndX = selectedFloor.WidthMm * 3 / 4, EndY = y });
+        Wall wall = new Wall { StartX = selectedFloor.WidthMm / 4, StartY = y, EndX = selectedFloor.WidthMm * 3 / 4, EndY = y };
+        selectedFloor.Walls.Add(wall);
         await _database.SaveChangesAsync();
 
-        return RedirectToAction(nameof(Edit), new { id, floor });
+        return Ok(wall.Id);
     }
 
     // The editor's script calls this when a wall's drag ends.
