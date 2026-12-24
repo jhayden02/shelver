@@ -34,7 +34,7 @@ Everything here except the number of floors can be changed later.
 
 ## Editor
 
-**Status: built,** except locks.
+**Status: built.**
 
 Edits one floor at a time, scaled to fit the screen, with floor links when there is more than
 one floor. Its controls are in two boxes:
@@ -70,15 +70,6 @@ Dragging and resizing use one hand-written script. See
   on both sides of its line and past its ends.
 
 A change that would break a rule is refused.
-
-### Locks
-
-- Opening a building in the editor locks it to one Administrator. Every shelf view in the
-  building shows "Building being edited by <name>", with its Edit mode and Mark audited
-  disabled.
-- The editor cannot be opened while any shelf in the building is being edited.
-- Closing the editor releases the lock. After 5 minutes without an action, the editor closes
-  and releases it.
 
 ## Shelf identity
 

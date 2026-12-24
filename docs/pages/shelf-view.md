@@ -1,6 +1,6 @@
 # Shelf view
 
-**Status: partly built: everything except locks, history, and auditing.**
+**Status: partly built: everything except history and auditing.**
 
 A full-screen view of one shelf for auditing and rearranging its variants. Available to
 Auditors and Administrators. Designed for a tablet.
@@ -30,16 +30,8 @@ Auditors and Administrators. Designed for a tablet.
 ## Editing
 
 A **Shelf mode** switch beside the back link shows **View** and **Edit**, with the current
-mode filled: View in the primary color, Edit in orange. Switching to Edit locks the shelf to
-the signed-in user. A user can edit one shelf at a time.
-
-- Other users see the same view, with Edit disabled and "Being edited by <name>" above the
-  shelf.
-- Switching to **View** ends the edit and releases the lock. Leaving the page another way
-  keeps the lock until the 5-minute timeout below.
-- After 5 minutes without an action, the edit ends as if switched to View.
-- Edit is disabled while the shelf's building is open in the
-  [Buildings editor](buildings.md#locks).
+mode filled: View in the primary color, Edit in orange. Any number of users can edit the same
+shelf at once.
 
 While editing:
 
@@ -73,5 +65,5 @@ an audit.
 ## Auditing
 
 **Mark audited** records that the signed-in user confirmed this shelf matches the view. It is
-available only while the shelf is not being edited. If something needs fixing, edit, switch
-to View, then mark it audited. See [history.md](../history.md#audits).
+available only in View mode. If something needs fixing, edit, switch to View, then mark it
+audited. See [history.md](../history.md#audits).

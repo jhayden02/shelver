@@ -105,8 +105,8 @@ Rules:
 
 ## Sync rules
 
-**Status: partly built: everything except locks and loading a save. A shelf view reads its
-variants from the store each time it is opened.**
+**Status: partly built: everything except loading a save. A shelf view reads its variants
+from the store each time it is opened.**
 
 - Only shelver writes location, levels, and printable location fields. Before any write,
   shelver reads the variant's current fields, applies its change, and writes all three back
@@ -118,9 +118,10 @@ variants from the store each time it is opened.**
   the rest, and shelver reports which variants were written and which were not.
 - A shelf's contents are changed by the user [editing](pages/shelf-view.md#editing) it, and
   by the [building editor](pages/buildings.md#shelf-rules) when the shelf is renamed, loses
-  levels, or is deleted. A building's shelves change only while no one is editing them.
-- Writes run one at a time. A variant on several shelves can be edited from each of them at
-  once, and every write changes its whole list.
+  levels, or is deleted.
+- Nothing is locked. Writes run one at a time, and each applies its change to the store's
+  current fields, so users editing the same shelf or variant at once do not undo each other's
+  changes.
 - shelver reads products and quantities from the store each time a shelf view is opened. It
   does not receive push notifications, because a locally hosted install has no public address
   for webhooks.
