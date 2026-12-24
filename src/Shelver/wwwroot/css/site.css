@@ -203,6 +203,7 @@ body {
   border-color: var(--color-border-subtle) !important;
 }
 
+
 .app-navbar .navbar-brand,
 .app-navbar .nav-link {
   color: var(--color-text);
@@ -246,15 +247,18 @@ body {
   height: auto;
 }
 
-/* On Home and in the editor, the page is exactly the screen's height, less the footer's 60px,
-   and spans its whole width. The floor's area takes whatever height is left above it. */
-body:has(.floor-fit) {
+/* On Home, in the editor, and in the shelf view, the page is exactly the screen's height, less
+   the footer's 60px, and spans its whole width, so the top bar and footer are always in view.
+   The floor's area, or the shelf, takes whatever height is left between them. */
+body:has(.floor-fit),
+body:has(.shelf-view) {
   display: flex;
   flex-direction: column;
   height: calc(100dvh - 60px);
 }
 
-body:has(.floor-fit) > .container {
+body:has(.floor-fit) > .container,
+body:has(.shelf-view) > .container {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -262,7 +266,8 @@ body:has(.floor-fit) > .container {
   max-width: none;
 }
 
-body:has(.floor-fit) main {
+body:has(.floor-fit) main,
+body:has(.shelf-view) main {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -471,9 +476,27 @@ a:hover {
 }
 /* The shelf view is one column, sized for a tablet. Each level is a box listing its variants,
    and each variant is a row with its picture. */
+/* The view is a column that fits the height left for it. The shelf's box grows with its
+   contents until it fills that height, and then its levels, or while adding its search
+   results, scroll inside it below the title and bar. */
 .shelf-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   max-width: 48rem;
+  min-height: 0;
   margin: 0 auto;
+}
+
+.shelf-view > .group-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#shelf-place {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* Related controls are grouped in slightly darker boxes, such as the shelf view's shelf and the
@@ -488,10 +511,21 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  min-height: 0;
   margin-top: 0.25rem;
   padding: 0.75rem;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
+}
+
+.search-results {
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle);
+}
+
+.search-results .variant-row {
+  padding-right: 1.25rem;
 }
 
 .shelf-add p {
@@ -641,12 +675,8 @@ a:hover {
   box-shadow: inset 0 0 0 2px var(--color-focus);
 }
 
-/* The bar of actions stays at the top of the screen while the shelf scrolls. Its actions are
-   greyed out and ignore the pointer until variants are selected. */
+/* The bar's actions are greyed out and ignore the pointer until variants are selected. */
 .shelf-actions {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -675,7 +705,7 @@ a:hover {
 /* Add acts on no selection, so it is greyed out while anything is selected. While adding,
    everything but the search and its Done is greyed out. */
 .shelf-view:has(.variant-select input:checked) .shelf-add-open,
-.shelf-view.is-adding :is(.shelf-mode, .shelf-remove, .mode-choice, .variant-tile) {
+.shelf-view.is-adding :is(.shelf-mode, .shelf-remove, .mode-choice) {
   opacity: 0.4;
   pointer-events: none;
 }

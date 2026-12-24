@@ -16,6 +16,8 @@ Auditors and Administrators. Designed for a tablet.
 
 ## Layout
 
+- The view fits the screen between the site's top bar and footer. When the shelf is taller,
+  its levels scroll below its name and bar. A change keeps the scroll position.
 - The shelf is drawn as its levels, top to bottom, each listing its variants sorted by title,
   then SKU. A variant on several levels appears on each.
 - Each variant is a tile with its picture and SKU, side by side and wrapping onto new lines,
@@ -39,8 +41,8 @@ While editing:
   have one level selected and not another. Any number can be selected, and selected tiles do
   not widen.
 - A bar between the shelf's name and its levels holds **Add**, **Remove**, **Move**, and
-  **Copy**. It stays at the top of the screen. Move, Copy, and Remove are greyed out until
-  a variant is selected, and Add while any is.
+  **Copy**. Move, Copy, and Remove are greyed out until a variant is selected, and Add while
+  any is.
 - Choosing Move or Copy turns the level headings into targets and greys out everything else,
   so the selection cannot change. **Cancel** takes the choice back. Tapping a heading applies
   the choice:
@@ -50,10 +52,10 @@ While editing:
     unplaced area is not a target for Copy.
 - **Remove** removes the selected appearances. A variant with none left on this shelf comes
   off it, and if it is on no other shelf, it appears in the No location list on Home.
-- **Add** opens a search of every variant by title or SKU just below the bar, and greys out
-  everything else. The first 50 results show, each with the shelves it is on, or that it is
-  on none. Added variants arrive unplaced. The search stays open for more searches and adds
-  until its **Done**.
+- **Add** opens a search of every variant by title or SKU in place of the levels, and greys
+  out the rest of the bar. The first 50 results show, each with the shelves it is on, or that
+  it is on none, in a list that scrolls like the levels. Added variants arrive unplaced. The
+  search stays open for more searches and adds until its **Done**.
 
 To move a variant to another shelf, remove it here, switch to View, then add it from the other
 shelf's view.

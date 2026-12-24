@@ -304,9 +304,11 @@
         return null;
     }
 
-    // The page is reloaded to draw the change, with the given wall or door selected again.
+    // The page is reloaded to draw the change, with the given wall or door selected again and
+    // its scroll positions kept.
     function reloadSelecting(type, id) {
         sessionStorage.setItem(selectionKey, JSON.stringify(type === null ? null : { type: type, id: id }));
+        window.saveScroll();
         location.reload();
     }
 

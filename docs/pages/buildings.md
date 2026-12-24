@@ -43,7 +43,7 @@ one floor. Its controls are in two boxes:
    bottom, so a mistake can be dropped by leaving the page.
 2. **Structures:** "Add wall", "Add door", "Add shelf", a Single/Double switch, and Delete.
    Each is greyed out unless it applies to what is selected. Every change except a shelf's
-   fields is saved as it is made.
+   fields is saved as it is made, keeping the panel's scroll position.
    - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
      floor and selects it. Dragging a wall moves it, and dragging a selected wall's end
      resizes it. Positions snap to a 6-inch grid, or to the floor's edges and other walls'

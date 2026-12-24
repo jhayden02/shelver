@@ -47,8 +47,8 @@
             </div>
         }
 
-        @* While adding, the search stays open until Done, and everything else is greyed out.
-           Searching reloads the page with the results. Each result is added on its own. *@
+        @* While adding, the search stays open until Done, and the rest of the bar is greyed
+           out. Searching reloads the page with the results. Each result is added on its own. *@
         @if (Model.IsAdding)
         {
             <div class="shelf-add">
@@ -64,7 +64,7 @@
                     {
                         <p>No variants match.</p>
                     }
-                    <ul class="variant-list">
+                    <ul class="variant-list search-results" data-keep-scroll="search-results">
                         @foreach (StoreVariant variant in Model.SearchResults)
                         {
                             bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
@@ -88,20 +88,25 @@
             </div>
         }
 
-        <form id="shelf-place" asp-action="Place" asp-route-id="@Model.Shelf.Id" method="post">
-            @for (int level = Model.Shelf.LevelCount; level >= 1; level--)
+        <form id="shelf-place" data-keep-scroll="levels" asp-action="Place" asp-route-id="@Model.Shelf.Id" method="post">
+            @* While adding, the search takes the whole page. Added variants arrive unplaced, so
+               there is nothing on the shelf to aim at. *@
+            @if (!Model.IsAdding)
             {
+                for (int level = Model.Shelf.LevelCount; level >= 1; level--)
+                {
+                    <section class="shelf-level">
+                        @{ LevelHeader($"Level {level}", level, ""); }
+                        @{ await AppearanceList(Model.AppearancesOnLevel(level)); }
+                    </section>
+                }
                 <section class="shelf-level">
-                    @{ LevelHeader($"Level {level}", level, ""); }
-                    @{ await AppearanceList(Model.AppearancesOnLevel(level)); }
+                    @* Copying to the unplaced area would change nothing, so it is a target only
+                       for Move. *@
+                    @{ LevelHeader("Unplaced", 0, "unplaced-target"); }
+                    @{ await AppearanceList(Model.AppearancesOnLevel(0)); }
                 </section>
             }
-            <section class="shelf-level">
-                @* Copying to the unplaced area would change nothing, so it is a target only for
-                   Move. *@
-                @{ LevelHeader("Unplaced", 0, "unplaced-target"); }
-                @{ await AppearanceList(Model.AppearancesOnLevel(0)); }
-            </section>
         </form>
     </div>
 </div>

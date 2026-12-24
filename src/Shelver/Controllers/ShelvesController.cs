@@ -69,7 +69,8 @@ public class ShelvesController : Controller
         };
         try
         {
-            List<StoreVariant> variants = shelf.StoreEntryId == "" ? new List<StoreVariant>() : await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
+            // While adding, the shelf's levels are hidden, so they are not read.
+            List<StoreVariant> variants = shelf.StoreEntryId == "" || model.IsAdding ? new List<StoreVariant>() : await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
             model.Appearances = variants.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).SelectMany((StoreVariant variant) => ToAppearances(variant, shelf.StoreEntryId)).ToList();
             if (model.IsAdding && !string.IsNullOrWhiteSpace(search))
             {
