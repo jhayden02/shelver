@@ -19,6 +19,7 @@
 ***********************************************************************************************/
 
 
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Shelver.Data;
@@ -38,19 +39,23 @@ public class ShelvesController : Controller
     private readonly IStore _store;
     private readonly VariantShelfWriter _writer;
     private readonly VariantCatalog _catalog;
+    private readonly UserManager<ShelverUser> _userManager;
+    private readonly TimeProvider _clock;
 
-    public ShelvesController(ShelverDbContext database, IStore store, VariantShelfWriter writer, VariantCatalog catalog)
+    public ShelvesController(ShelverDbContext database, IStore store, VariantShelfWriter writer, VariantCatalog catalog, UserManager<ShelverUser> userManager, TimeProvider clock)
     {
         _database = database;
         _store = store;
         _writer = writer;
         _catalog = catalog;
+        _userManager = userManager;
+        _clock = clock;
     }
 
     [HttpGet("Shelves/{id:int}")]
     public async Task<IActionResult> Show(int id, bool edit = false, bool adding = false, string? search = null)
     {
-        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        Shelf? shelf = await _database.Shelves.Include((Shelf candidate) => candidate.LastAuditedBy).SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
         if (shelf == null)
         {
             Response.StatusCode = StatusCodes.Status404NotFound;
@@ -66,6 +71,7 @@ public class ShelvesController : Controller
             IsAdding = edit && adding,
             Search = search,
             Problem = TempData[ProblemKey] as string,
+            LastAudit = shelf.LastAuditedAt == null ? "Never audited" : $"Last audited {DescribeAge(_clock.GetUtcNow() - shelf.LastAuditedAt.Value)} by {shelf.LastAuditedBy?.UserName ?? "a deleted account"}",
             ShelfNamesByEntryId = await _database.Shelves.ToDictionaryAsync((Shelf candidate) => candidate.StoreEntryId, (Shelf candidate) => candidate.Name)
         };
         try
@@ -85,6 +91,22 @@ public class ShelvesController : Controller
             await FindAsync(model);
         }
         return View(model);
+    }
+
+    // An audit replaces the shelf's last one with the signed-in user and the current time.
+    [HttpPost("Shelves/{id:int}/Audit")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Audit(int id)
+    {
+        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        if (shelf == null)
+        {
+            return NotFound();
+        }
+        shelf.LastAuditedAt = _clock.GetUtcNow();
+        shelf.LastAuditedByUserId = _userManager.GetUserId(User);
+        await _database.SaveChangesAsync();
+        return RedirectToAction(nameof(Show), new { id });
     }
 
     // This returns only the search's results, which the Add search shows as the user types.
@@ -241,6 +263,18 @@ public class ShelvesController : Controller
             return new List<ShelfAppearance> { new ShelfAppearance { Variant = variant, Level = 0 } };
         }
         return levels.Select((int level) => new ShelfAppearance { Variant = variant, Level = level }).ToList();
+    }
+
+    // This says how long ago something happened in the largest whole unit that fits, such as
+    // "4 hours ago", or "just now" within a minute.
+    private static string DescribeAge(TimeSpan age)
+    {
+        if (age.TotalMinutes < 1)
+        {
+            return "just now";
+        }
+        (int count, string unit) = age.TotalHours < 1 ? ((int)age.TotalMinutes, "minute") : age.TotalDays < 1 ? ((int)age.TotalHours, "hour") : ((int)age.TotalDays, "day");
+        return $"{count} {unit}{(count == 1 ? "" : "s")} ago";
     }
 
     // The message is kept for the next page, which the change redirects to.

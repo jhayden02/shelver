@@ -23,6 +23,18 @@
     <div class="group-box">
         <h1 class="page-title mb-0">Shelf @Model.Shelf.Name</h1>
 
+        @* Auditing compares the shelf with what the view shows, so Audit is only offered while
+           viewing. The page's script asks for confirmation before it is sent. *@
+        <div class="shelf-audit">
+            <span>@Model.LastAudit</span>
+            @if (!Model.IsEditing)
+            {
+                <form asp-action="Audit" asp-route-id="@Model.Shelf.Id" method="post" data-confirm="Confirm that shelf @Model.Shelf.Name matches shelver exactly?">
+                    <button type="submit" class="btn btn-outline-primary">Audit</button>
+                </form>
+            }
+        </div>
+
         @* While editing, Add, Remove, Move, Copy, and Cancel are in one bar above the levels.
            The levels are a form of their own, so the bar's fields name it, which leaves the
            search below the bar free to hold forms of its own. Move, Copy, and Remove are greyed

@@ -22,7 +22,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Shelver.Models;
 
-// Accounts are deactivated instead of deleted, so history stays linked to them. A deactivated
+// Accounts are deactivated instead of deleted, so audits stay linked to them. A deactivated
 // account cannot sign in and is not listed on the sign-in page.
 public class ShelverUser : IdentityUser
 {

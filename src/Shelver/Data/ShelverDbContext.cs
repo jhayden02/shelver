@@ -38,11 +38,13 @@ public class ShelverDbContext : IdentityDbContext<ShelverUser>
     public DbSet<Shelf> Shelves => Set<Shelf>();
 
     // Shelf names are unique across every building, ignoring case, so B6 and b6 cannot both
-    // exist.
+    // exist. Accounts are only deleted along with everything else, and a shelf's last audit is
+    // then cleared rather than blocking the deletion.
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<Shelf>().Property((Shelf shelf) => shelf.Name).UseCollation("NOCASE");
         builder.Entity<Shelf>().HasIndex((Shelf shelf) => shelf.Name).IsUnique();
+        builder.Entity<Shelf>().HasOne((Shelf shelf) => shelf.LastAuditedBy).WithMany().HasForeignKey((Shelf shelf) => shelf.LastAuditedByUserId).OnDelete(DeleteBehavior.SetNull);
     }
 }

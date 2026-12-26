@@ -1,6 +1,6 @@
 # Shelf view
 
-**Status: partly built: everything except history and auditing.**
+**Status: built.**
 
 A full-screen view of one shelf for auditing and rearranging its variants. Available to
 Auditors and Administrators. Designed for a tablet.
@@ -62,12 +62,17 @@ While editing:
 To move a variant to another shelf, remove it here, switch to View, then add it from the other
 shelf's view.
 
-Every change is saved as it is made, recorded in the [change history](../history.md), and
-written to the store following the [sync rules](../data.md#sync-rules). Edits do not require
-an audit.
+Every change is saved as it is made and written to the store following the
+[sync rules](../data.md#sync-rules). Edits do not require an audit.
 
 ## Auditing
 
-**Mark audited** records that the signed-in user confirmed this shelf matches the view. It is
-available only in View mode. If something needs fixing, edit, switch to View, then mark it
-audited. See [history.md](../history.md#audits).
+**Audit**, in View mode, records that the signed-in user checked the shelf and it matches the
+view exactly. It asks for confirmation first, and changes nothing else.
+
+- The shelf's name shows how long ago it was last audited and by whom, such as "Last audited
+  4 hours ago by josh", or "Never audited". Each audit replaces the last; older audits are not
+  kept.
+- If something needs fixing, edit, switch to View, then audit.
+- Quantities are the store's totals, so they can only be checked where the whole quantity is
+  on this shelf.

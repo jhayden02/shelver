@@ -12,7 +12,7 @@ data the store owns.
 | Each variant's printable location | Store, written only by shelver from shelf names |
 | Buildings, floors, walls, doors | shelver |
 | Shelves: ID, name, placement on the floor, width, depth, front, rotation, level count | shelver; name and level count are copied to the shelf's Shelf entry |
-| Change history and audit records | shelver |
+| Each shelf's last audit | shelver |
 | User accounts | shelver |
 
 ## Store interface

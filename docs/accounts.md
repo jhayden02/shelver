@@ -32,9 +32,8 @@ convenience only; visiting a forbidden address directly is still denied.
 
 **Status: built.**
 
-Accounts cannot be deleted in the app, only deactivated, so their history stays linked to
-them. Only `reset_all.py` deletes accounts, along with everything else. See
-[history.md](history.md#users-in-history).
+Accounts cannot be deleted in the app, only deactivated, so the audits they made stay linked
+to them. Only `reset_all.py` deletes accounts, along with everything else.
 
 ## Sign-out
 
@@ -71,12 +70,12 @@ handles PIN hashing.
      also deletes every Shelf entry and every variant's location, levels, and printable
      location values. This step does not
      open or migrate the database, so a broken migration cannot block it.
-  2. Deletes every building and everything in it, including its shelves, change history, and
-     audits. Accounts are untouched.
+  2. Deletes every building and everything in it, including its shelves and their audits.
+     Accounts are untouched.
 - `reset_all.py`: runs `reset_buildings.py`, then deletes every account and creates a new
   Administrator.
 - `save_state.py`: writes one save file holding everything:
-  - A copy of shelver's database: accounts, buildings, shelves, history, and audits.
+  - A copy of shelver's database: accounts, buildings, shelves, and audits.
   - Every variant's location and levels values.
 - `load_state.py`: restores a save, overwriting both shelver and the store:
   1. Runs `reset_buildings.py`.

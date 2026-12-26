@@ -20,6 +20,7 @@
 
 
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shelver.Data;
 using Shelver.Models;
@@ -300,6 +301,65 @@ public class ShelfViewTests
         Assert.Contains("Search all variants by title or SKU", await response.Content.ReadAsStringAsync());
         StoreVariant variant = await LoadVariantAsync(factory, variantId);
         Assert.Equal((b6.StoreEntryId, 0, "B6"), (Assert.Single(variant.Shelves).ShelfId, variant.Shelves[0].Levels.Count, variant.LocationText));
+    }
+
+    [Fact]
+    public async Task PostAudit_RecordsUserAndTime()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+        Assert.Contains("Never audited", await client.GetStringAsync($"/Shelves/{b6.Id}"));
+        DateTimeOffset before = factory.Clock.GetUtcNow();
+
+        HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, $"/Shelves/{b6.Id}", $"/Shelves/{b6.Id}/Audit", new Dictionary<string, string>());
+
+        Assert.Contains("Last audited just now by auditor", await response.Content.ReadAsStringAsync());
+        using IServiceScope scope = factory.Services.CreateScope();
+        Shelf audited = await scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Shelves.Include((Shelf shelf) => shelf.LastAuditedBy).SingleAsync((Shelf shelf) => shelf.Id == b6.Id);
+        Assert.Equal("auditor", audited.LastAuditedBy!.UserName);
+        Assert.True(audited.LastAuditedAt >= before);
+    }
+
+    [Theory]
+    [InlineData(0.5, "just now")]
+    [InlineData(1, "1 minute ago")]
+    [InlineData(23, "23 minutes ago")]
+    [InlineData(60, "1 hour ago")]
+    [InlineData(4 * 60 + 59, "4 hours ago")]
+    [InlineData(24 * 60, "1 day ago")]
+    [InlineData(3 * 24 * 60 + 600, "3 days ago")]
+    public async Task GetShelf_Audited_SaysHowLongAgo(double minutesAgo, string age)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
+            Shelf shelf = await database.Shelves.SingleAsync((Shelf candidate) => candidate.Id == b6.Id);
+            shelf.LastAuditedAt = factory.Clock.GetUtcNow() - TimeSpan.FromMinutes(minutesAgo);
+            shelf.LastAuditedByUserId = (await database.Users.SingleAsync((ShelverUser user) => user.UserName == "auditor")).Id;
+            await database.SaveChangesAsync();
+        }
+
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}");
+
+        Assert.Contains($"Last audited {age} by auditor", page);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("?edit=true", false)]
+    public async Task GetShelf_AuditOfferedOnlyWhileViewing(string query, bool offersAudit)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}{query}");
+
+        Assert.Equal(offersAudit, page.Contains($"/Shelves/{b6.Id}/Audit"));
     }
 
     [Fact]

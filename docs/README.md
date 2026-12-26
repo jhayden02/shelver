@@ -56,12 +56,11 @@ store does not have and also enforces a certain way of interacting with the inve
 - **No location:** a variant the store lists on no shelf at all.
 - **Edit:** the shelf view's Edit mode, for adding, removing, moving, and copying variants on
   a shelf. Variants are only ever changed from a shelf view.
-- **Audit:** a recorded confirmation by one user that a shelf matches shelver at that moment.
+- **Audit:** one user's confirmation that a shelf matches shelver exactly at that moment.
 
 ## Documents
 
 - [data.md](data.md): what the store owns, what shelver owns, and how they stay in sync.
-- [history.md](history.md): change history and audit records.
 - [accounts.md](accounts.md): roles, permissions, and recovery.
 - [architecture.md](architecture.md): technical constraints and stack.
 - Pages:

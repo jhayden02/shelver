@@ -73,3 +73,19 @@
         history.replaceState(null, "", pageUrl);
     }
 })();
+
+// A form marked with data-confirm is sent only if the user confirms its question. A cancelled
+// form stops here, so nothing else on the page, such as saving the scroll position, treats it
+// as sent.
+(function () {
+    "use strict";
+
+    for (const form of document.querySelectorAll("form[data-confirm]")) {
+        form.addEventListener("submit", function (event) {
+            if (!confirm(form.dataset.confirm)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        });
+    }
+})();

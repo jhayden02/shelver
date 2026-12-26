@@ -33,6 +33,9 @@ public class ShelfViewModel
     public int BuildingId { get; set; }
     public int FloorNumber { get; set; }
 
+    // This is the shelf's last audit as text, such as "Last audited 4 hours ago by josh".
+    public string LastAudit { get; set; } = "";
+
     public bool IsEditing { get; set; }
     public bool IsAdding { get; set; }
     public List<ShelfAppearance> Appearances { get; set; } = new List<ShelfAppearance>();

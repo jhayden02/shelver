@@ -428,6 +428,14 @@ body:has(.shelf-view) main {
   font-size: 1.5rem;
 }
 
+.shelf-audit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
 /* Pages with narrow content are centered as one column. Text stays left-aligned inside it, so
    labels and fields line up with the heading. */
 .page-narrow {
@@ -494,9 +502,20 @@ a:hover {
   min-height: 0;
 }
 
+/* The gap above the levels is outside the area that scrolls, so a level scrolled partway up
+   meets the edge of the area instead of the controls above it. While adding, the levels are
+   hidden and there is no gap. */
 #shelf-place {
   min-height: 0;
   overflow-y: auto;
+}
+
+#shelf-place:has(.shelf-level) {
+  margin-top: 0.75rem;
+}
+
+#shelf-place .shelf-level:first-child {
+  margin-top: 0;
 }
 
 /* Related controls are grouped in slightly darker boxes, such as the shelf view's shelf and the

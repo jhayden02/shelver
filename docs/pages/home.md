@@ -16,8 +16,8 @@ and Administrators. Designed for a tablet.
 - The floor is drawn with its walls, doors, and shelves, as in the
   [Buildings editor](buildings.md), scaled to fit the screen. Tapping a shelf opens its
   [shelf view](shelf-view.md).
-- Shelves can be listed and sorted by last adjusted or last audited, from
-  [history](../history.md).
+- Shelves can be listed and sorted by when they were last
+  [audited](shelf-view.md#auditing).
 
 ## Product search
 

@@ -86,10 +86,10 @@ A change that would break a rule is refused.
 
 ## Shelf rules
 
-**Status: built,** except history.
+**Status: built.**
 
 - A shelf is created anywhere on a floor and can be moved anywhere on that floor. A move keeps
-  its ID, tag, history, and variants.
+  its ID, tag, last audit, and variants.
 - **Name:** typed by an Administrator, at most 50 characters, unique across all buildings
   ignoring case, for example `B6`.
 - A shelf has a width and depth in decimal feet, 0.5–100 ft, and a front along one of its
@@ -101,9 +101,8 @@ A change that would break a rule is refused.
 - Creating a shelf creates its Shelf entry first; renaming it or changing its level count
   updates the entry first. If the store refuses, nothing changes. Saving a shelf then rewrites
   its variants' printable locations. See [data.md](../data.md#shelves-in-shopify).
-- Deleting a shelf takes it off every variant on it, then deletes its entry, and keeps its
-  history. Variants on no other shelf then appear in the No location list on
-  [Home](home.md).
+- Deleting a shelf takes it off every variant on it, then deletes its entry. Variants on no
+  other shelf then appear in the No location list on [Home](home.md).
 
 ## Deleting a building
 

@@ -44,6 +44,12 @@ public class Shelf
     // This is the ID of the shelf's Shelf entry in the store.
     public string StoreEntryId { get; set; } = "";
 
+    // These are the shelf's last audit: when a user confirmed it matches shelver exactly, and
+    // who. Each audit replaces the last. They are null until the shelf is first audited.
+    public DateTimeOffset? LastAuditedAt { get; set; }
+    public string? LastAuditedByUserId { get; set; }
+    public ShelverUser? LastAuditedBy { get; set; }
+
     private bool IsTurnedSideways => RotationDegrees == 90 || RotationDegrees == 270;
     public int FootprintWidthMm => IsTurnedSideways ? DepthMm : WidthMm;
     public int FootprintHeightMm => IsTurnedSideways ? WidthMm : DepthMm;

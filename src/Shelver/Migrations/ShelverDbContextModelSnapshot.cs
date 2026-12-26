@@ -219,6 +219,12 @@ namespace Shelver.Migrations
                     b.Property<int>("FloorId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTimeOffset?>("LastAuditedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastAuditedByUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("LeftMm")
                         .HasColumnType("INTEGER");
 
@@ -246,6 +252,8 @@ namespace Shelver.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FloorId");
+
+                    b.HasIndex("LastAuditedByUserId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -424,6 +432,13 @@ namespace Shelver.Migrations
                         .HasForeignKey("FloorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Shelver.Models.ShelverUser", "LastAuditedBy")
+                        .WithMany()
+                        .HasForeignKey("LastAuditedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("LastAuditedBy");
                 });
 
             modelBuilder.Entity("Shelver.Models.Wall", b =>
