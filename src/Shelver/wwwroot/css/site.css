@@ -40,6 +40,10 @@
   --color-group: #b0b0b0;
   --color-level: #ffffe1;
   --color-highlight: #ffd800;
+  --color-floor-line: #000000;
+  --color-floor-wall: #b4b4b4;
+  --color-floor-door: #dcdcdc;
+  --color-floor-shelf: #8c8c8c;
   --color-destructive-button: #f0c0c0;
   --color-destructive-button-hover: #e5aeae;
   --color-destructive-button-active: #d29292;
@@ -230,15 +234,10 @@ body {
   font-size: 1.5rem;
 }
 
-/* The floor's colors are defined once here. The empty state shares them so it looks like a
-   blank floor. */
+/* The empty state shares the floor's background so it looks like a blank floor. */
 .building,
 .building-empty {
-  --building-background: var(--color-surface);
-  --building-line: #333333;
-  --building-shelf: #e6e6e6;
-  --building-door: #c8c8c8;
-  background-color: var(--building-background);
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
 }
 
@@ -338,9 +337,13 @@ body:has(.shelf-view) main {
   min-height: 60vh;
 }
 
+/* Walls and doors snap to whole pixels. A door is exactly as thick as its wall, so where
+   their edges fell between pixels, the wall showed through the door's blended edge. Walls are
+   only ever horizontal or vertical, so snapping leaves no jagged edges. */
 .building .wall {
-  stroke: var(--building-line);
+  stroke: var(--color-floor-wall);
   stroke-linecap: square;
+  shape-rendering: crispEdges;
 }
 
 .building .wall.selected {
@@ -389,20 +392,20 @@ body:has(.shelf-view) main {
 /* Shelf outlines are sized in screen pixels, so they read the same at any zoom. The name
    ignores the pointer, so it never gets in the way of grabbing its shelf. */
 .building .shelf-body {
-  fill: var(--building-shelf);
-  stroke: var(--building-line);
+  fill: var(--color-floor-shelf);
+  stroke: var(--color-floor-line);
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
 }
 
 .building .shelf-front {
-  stroke: var(--building-line);
+  stroke: var(--color-floor-line);
   stroke-width: 4px;
   vector-effect: non-scaling-stroke;
 }
 
 .building .shelf-name {
-  fill: var(--building-line);
+  fill: var(--color-floor-line);
   text-anchor: middle;
   dominant-baseline: central;
   pointer-events: none;
@@ -431,7 +434,8 @@ body:has(.shelf-view) main {
 }
 
 .building .door-fill {
-  fill: var(--building-door);
+  fill: var(--color-floor-door);
+  shape-rendering: crispEdges;
 }
 
 .page-title {
