@@ -1,0 +1,33 @@
+@model ShelfListViewModel
+@{
+    ViewData["Title"] = "Shelves";
+}
+
+@* The switch works like the shelf view's Shelf mode switch, with the current sort filled. *@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="page-title mb-0 me-auto">Shelves</h1>
+    <span id="shelf-sort-label">Sort by</span>
+    <div class="btn-group" role="group" aria-labelledby="shelf-sort-label">
+        <a class="btn @(Model.Sort == "audit" ? "btn-primary" : "btn-secondary")" aria-current="@(Model.Sort == "audit" ? "true" : null)" asp-action="Index">Audit</a>
+        <a class="btn @(Model.Sort == "name" ? "btn-primary" : "btn-secondary")" aria-current="@(Model.Sort == "name" ? "true" : null)" asp-action="Index" asp-route-sort="name">Name</a>
+    </div>
+</div>
+
+@if (Model.Shelves.Count == 0)
+{
+    <p>No shelves yet.</p>
+}
+else
+{
+    @* Each row is one link, so tapping anywhere on it opens the shelf's view. *@
+    <div class="list-group shelf-list">
+        @foreach (ShelfListItem shelf in Model.Shelves)
+        {
+            <a class="list-group-item list-group-item-action shelf-list-row" asp-action="Show" asp-route-id="@shelf.Id">
+                <strong>@shelf.Name</strong>
+                <span>@shelf.BuildingName, floor @shelf.FloorNumber</span>
+                <span>@shelf.LastAudit</span>
+            </a>
+        }
+    </div>
+}

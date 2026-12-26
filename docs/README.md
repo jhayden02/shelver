@@ -67,6 +67,7 @@ store does not have and also enforces a certain way of interacting with the inve
   - [Buildings](pages/buildings.md)
   - [Home](pages/home.md)
   - [Shelf view](pages/shelf-view.md)
+  - [Shelves](pages/shelves.md)
   - [Users](pages/users.md)
 - Early designs, kept for reference:
   - [Site Wireframe](designs/site_wireframe.drawio.png)

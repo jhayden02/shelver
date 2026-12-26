@@ -49,10 +49,12 @@
 
     @* Shelves are drawn last, above the walls and doors. Inside each group the shelf's
        footprint runs from (0, 0), and its front edge is marked by a thicker line. Where the
-       page asks for it, each shelf is a link to its shelf view. *@
+       page asks for it, each shelf is a link to its shelf view, and one shelf is
+       highlighted. *@
     @foreach (Shelf shelf in Model.Shelves)
     {
         bool linksShelves = ViewData["LinkShelves"] is true;
+        bool isHighlighted = ViewData["HighlightedShelfId"] is int highlightedShelfId && highlightedShelfId == shelf.Id;
         int width = shelf.FootprintWidthMm;
         int height = shelf.FootprintHeightMm;
         (int X1, int Y1, int X2, int Y2) front = shelf.RotationDegrees switch
@@ -67,7 +69,7 @@
         {
             @:<a class="shelf-link" href="@Url.Action("Show", "Shelves", new { id = shelf.Id })">
         }
-        <g class="shelf" data-shelf-id="@shelf.Id" data-name="@shelf.Name" data-width="@shelf.WidthMm" data-depth="@shelf.DepthMm" data-levels="@shelf.LevelCount" data-left="@shelf.LeftMm" data-top="@shelf.TopMm" data-footprint-width="@width" data-footprint-height="@height" transform="translate(@SvgNumber(shelf.LeftMm) @SvgNumber(shelf.TopMm))">
+        <g class="shelf@(isHighlighted ? " highlighted" : "")" data-shelf-id="@shelf.Id" data-name="@shelf.Name" data-width="@shelf.WidthMm" data-depth="@shelf.DepthMm" data-levels="@shelf.LevelCount" data-left="@shelf.LeftMm" data-top="@shelf.TopMm" data-footprint-width="@width" data-footprint-height="@height" transform="translate(@SvgNumber(shelf.LeftMm) @SvgNumber(shelf.TopMm))">
             <rect class="shelf-body" width="@SvgNumber(width)" height="@SvgNumber(height)" />
             <line class="shelf-front" x1="@SvgNumber(front.X1)" y1="@SvgNumber(front.Y1)" x2="@SvgNumber(front.X2)" y2="@SvgNumber(front.Y2)" />
             <text class="shelf-name" x="@SvgNumber(width / 2.0)" y="@SvgNumber(height / 2.0)" font-size="@SvgNumber(Math.Min(width, height) * 0.4)">@shelf.Name</text>

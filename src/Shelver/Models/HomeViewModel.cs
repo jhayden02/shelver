@@ -28,4 +28,7 @@ public class HomeViewModel
     public List<Building> Buildings { get; set; } = new List<Building>();
     public Building? Building { get; set; }
     public Floor? Floor { get; set; }
+
+    // This is the shelf drawn highlighted on the floor, if any.
+    public int? HighlightedShelfId { get; set; }
 }

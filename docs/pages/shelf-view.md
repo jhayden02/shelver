@@ -9,9 +9,9 @@ Auditors and Administrators. Designed for a tablet.
 
 - Each shelf has its own address, `/Shelves/{id}`, where `id` is the shelf's ID, so it can be
   bookmarked or linked, and the browser's back button works.
-- Tapping a shelf on [Home](home.md) opens its view.
-- A visible back link always returns to the shelf's floor on Home, however the shelf was
-  opened, including while editing.
+- Tapping a shelf on [Home](home.md) or [Shelves](shelves.md) opens its view.
+- Show location opens the shelf's floor on Home with the shelf
+  [highlighted](home.md#floor-view), however the shelf was opened, including while editing.
 - An ID with no shelf shows "There is no shelf with this ID. It may have been deleted."
 
 ## Layout

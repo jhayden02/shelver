@@ -4,10 +4,11 @@
 }
 
 <div class="shelf-view@(Model.IsAdding ? " is-adding" : "")">
-    @* Every change is saved as it is made, so the back link works in either mode. The switch
-       shows both modes, with the current one filled in its own color. *@
+    @* Every change is saved as it is made, so Show location works in either mode. It shows the
+       shelf highlighted on its floor, however the view was reached. The switch shows both
+       modes, with the current one filled in its own color. *@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <a class="me-auto" asp-controller="Home" asp-action="Index" asp-route-building="@Model.BuildingId" asp-route-floor="@Model.FloorNumber">Back to floor</a>
+        <a class="me-auto" asp-controller="Home" asp-action="Index" asp-route-building="@Model.BuildingId" asp-route-floor="@Model.FloorNumber" asp-route-shelf="@Model.Shelf.Id">Show location</a>
         <span id="shelf-mode-label">Shelf mode</span>
         <div class="btn-group shelf-mode" role="group" aria-labelledby="shelf-mode-label">
             <a class="btn @(Model.IsEditing ? "btn-secondary" : "btn-primary")" aria-current="@(Model.IsEditing ? null : "true")" asp-action="Show" asp-route-id="@Model.Shelf.Id">View</a>

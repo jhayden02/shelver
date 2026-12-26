@@ -43,7 +43,7 @@ else
         }
         @* The floor's width divided by its height lets the stylesheet fit it to the screen. *@
         <div class="floor-fit" style="--floor-aspect: @((Model.Floor.WidthMm / (double)Model.Floor.HeightMm).ToString(System.Globalization.CultureInfo.InvariantCulture))">
-            <partial name="_FloorSvg" model="Model.Floor" view-data="@(new ViewDataDictionary(ViewData) { ["LinkShelves"] = true })" />
+            <partial name="_FloorSvg" model="Model.Floor" view-data="@(new ViewDataDictionary(ViewData) { ["LinkShelves"] = true, ["HighlightedShelfId"] = Model.HighlightedShelfId })" />
         </div>
     </div>
 }

@@ -81,6 +81,25 @@ public class ShelfViewTests
         Assert.Contains("class=\"btn btn-edit\" aria-current=\"true\"", page);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("?edit=true")]
+    public async Task GetShelf_ShowLocationHighlightsTheShelfOnItsFloor(string query)
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+        int buildingId;
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            buildingId = (await scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Floors.SingleAsync()).BuildingId;
+        }
+
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}{query}");
+
+        Assert.Contains($"href=\"/?building={buildingId}&amp;floor=1&amp;shelf={b6.Id}\">Show location</a>", page);
+    }
+
     [Fact]
     public async Task GetShelf_DoesNotExist_SaysItMayHaveBeenDeleted()
     {

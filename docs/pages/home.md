@@ -1,11 +1,11 @@
 # Home
 
-The everyday view for finding products and choosing shelves to audit. Available to Auditors
-and Administrators. Designed for a tablet.
+The everyday view for finding products. Available to Auditors and Administrators. Designed
+for a tablet.
 
 ## Floor view
 
-**Status: partly built: everything except the sorted lists.**
+**Status: built.**
 
 - `/` shows "No buildings yet" while there are no buildings, with a link to Buildings for
   Administrators.
@@ -16,8 +16,7 @@ and Administrators. Designed for a tablet.
 - The floor is drawn with its walls, doors, and shelves, as in the
   [Buildings editor](buildings.md), scaled to fit the screen. Tapping a shelf opens its
   [shelf view](shelf-view.md).
-- Shelves can be listed and sorted by when they were last
-  [audited](shelf-view.md#auditing).
+- `&shelf={id}` highlights that shelf and dims the rest. Changing building or floor clears it.
 
 ## Product search
 

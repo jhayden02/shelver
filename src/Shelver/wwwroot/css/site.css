@@ -39,6 +39,7 @@
   --color-button-active: #b8b8b8;
   --color-group: #b0b0b0;
   --color-level: #ffffe1;
+  --color-highlight: #ffd800;
   --color-destructive-button: #f0c0c0;
   --color-destructive-button-hover: #e5aeae;
   --color-destructive-button-active: #d29292;
@@ -420,12 +421,34 @@ body:has(.shelf-view) main {
   stroke: var(--color-link);
 }
 
+/* While one shelf is highlighted, it is filled in bright yellow and the rest are dimmed. */
+.building:has(.shelf.highlighted) .shelf:not(.highlighted) {
+  opacity: 0.4;
+}
+
+.building .shelf.highlighted .shelf-body {
+  fill: var(--color-highlight);
+}
+
 .building .door-fill {
   fill: var(--building-door);
 }
 
 .page-title {
   font-size: 1.5rem;
+}
+
+/* The Shelves list's columns line up from row to row, and each row is tall enough to tap. */
+.shelf-list {
+  --bs-list-group-action-hover-bg: var(--color-button-hover);
+  --bs-list-group-action-active-bg: var(--color-button-active);
+}
+
+.shelf-list-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(8rem, 2fr) minmax(12rem, 3fr);
+  gap: 1rem;
+  padding: 0.75rem 1rem;
 }
 
 .shelf-audit {

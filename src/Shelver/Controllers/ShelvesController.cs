@@ -19,6 +19,7 @@
 ***********************************************************************************************/
 
 
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,9 @@ public class ShelvesController : Controller
 {
     private const string ProblemKey = "ShelfProblem";
 
+    // This matches the longest name the shelf form allows.
+    private const int MaxShelfNameLength = 50;
+
     private readonly ShelverDbContext _database;
     private readonly IStore _store;
     private readonly VariantShelfWriter _writer;
@@ -50,6 +54,26 @@ public class ShelvesController : Controller
         _catalog = catalog;
         _userManager = userManager;
         _clock = clock;
+    }
+
+    // Sorted by audit, shelves never audited come first, then the oldest audits. Ties, and the
+    // name sort, go by name in natural order, so B6 comes before B10.
+    [HttpGet("Shelves")]
+    public async Task<IActionResult> Index(string? sort)
+    {
+        Dictionary<int, Floor> floorsById = await _database.Floors.ToDictionaryAsync((Floor floor) => floor.Id);
+        Dictionary<int, string> buildingNamesById = await _database.Buildings.ToDictionaryAsync((Building building) => building.Id, (Building building) => building.Name);
+        List<Shelf> shelves = await _database.Shelves.Include((Shelf shelf) => shelf.LastAuditedBy).ToListAsync();
+        // Ordering is stable, so audit ties stay in name order.
+        List<Shelf> byName = shelves.OrderBy((Shelf shelf) => NaturalSortKey(shelf.Name), StringComparer.OrdinalIgnoreCase).ToList();
+        bool sortByName = sort == "name";
+        List<Shelf> sorted = sortByName ? byName : byName.OrderBy((Shelf shelf) => shelf.LastAuditedAt.HasValue).ThenBy((Shelf shelf) => shelf.LastAuditedAt).ToList();
+        ShelfListViewModel model = new ShelfListViewModel
+        {
+            Sort = sortByName ? "name" : "audit",
+            Shelves = sorted.Select((Shelf shelf) => new ShelfListItem { Id = shelf.Id, Name = shelf.Name, BuildingName = buildingNamesById[floorsById[shelf.FloorId].BuildingId], FloorNumber = floorsById[shelf.FloorId].Number, LastAudit = DescribeLastAudit(shelf) }).ToList()
+        };
+        return View(model);
     }
 
     [HttpGet("Shelves/{id:int}")]
@@ -71,7 +95,7 @@ public class ShelvesController : Controller
             IsAdding = edit && adding,
             Search = search,
             Problem = TempData[ProblemKey] as string,
-            LastAudit = shelf.LastAuditedAt == null ? "Never audited" : $"Last audited {DescribeAge(_clock.GetUtcNow() - shelf.LastAuditedAt.Value)} by {shelf.LastAuditedBy?.UserName ?? "a deleted account"}",
+            LastAudit = DescribeLastAudit(shelf),
             ShelfNamesByEntryId = await _database.Shelves.ToDictionaryAsync((Shelf candidate) => candidate.StoreEntryId, (Shelf candidate) => candidate.Name)
         };
         try
@@ -263,6 +287,19 @@ public class ShelvesController : Controller
             return new List<ShelfAppearance> { new ShelfAppearance { Variant = variant, Level = 0 } };
         }
         return levels.Select((int level) => new ShelfAppearance { Variant = variant, Level = level }).ToList();
+    }
+
+    // This is the shelf's last audit as text, such as "Last audited 4 hours ago by josh".
+    private string DescribeLastAudit(Shelf shelf)
+    {
+        return shelf.LastAuditedAt == null ? "Never audited" : $"Last audited {DescribeAge(_clock.GetUtcNow() - shelf.LastAuditedAt.Value)} by {shelf.LastAuditedBy?.UserName ?? "a deleted account"}";
+    }
+
+    // Each run of digits is padded with zeros to the longest a name can hold, so names compare
+    // by their numbers' values.
+    private static string NaturalSortKey(string name)
+    {
+        return Regex.Replace(name, "[0-9]+", (Match digits) => digits.Value.PadLeft(MaxShelfNameLength, '0'));
     }
 
     // This says how long ago something happened in the largest whole unit that fits, such as

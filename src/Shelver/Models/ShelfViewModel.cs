@@ -29,7 +29,7 @@ public class ShelfViewModel
 {
     public Shelf Shelf { get; set; } = new Shelf();
 
-    // These lead back to the shelf's floor on Home.
+    // These lead to the shelf's floor on Home.
     public int BuildingId { get; set; }
     public int FloorNumber { get; set; }
 

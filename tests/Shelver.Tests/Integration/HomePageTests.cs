@@ -20,6 +20,7 @@
 
 
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shelver.Data;
 using Shelver.Models;
@@ -103,6 +104,25 @@ public class HomePageTests
         HttpResponseMessage response = await client.GetAsync($"/?building={buildingId}&floor=3");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHome_ShelfGiven_HighlightsOnlyThatShelfAndLinksDropIt()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        int buildingId = await SaveBuildingAsync(factory, "Office", "O1", "O2");
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+        int o1Id;
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            o1Id = await scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Shelves.Where((Shelf shelf) => shelf.Name == "O1").Select((Shelf shelf) => shelf.Id).SingleAsync();
+        }
+
+        string page = await client.GetStringAsync($"/?building={buildingId}&floor=1&shelf={o1Id}");
+
+        Assert.Contains($"class=\"shelf highlighted\" data-shelf-id=\"{o1Id}\"", page);
+        Assert.Single(page.Split("shelf highlighted").Skip(1));
+        Assert.DoesNotContain("shelf=", page);
     }
 
     // This saves a building with one floor for each shelf name, and that shelf on it, named in

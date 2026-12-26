@@ -37,8 +37,9 @@ public class HomeController : Controller
     }
 
     // With no building given, this shows the first building by name. With no floor given, it
-    // shows floor 1. A building or floor that does not exist is not found.
-    public async Task<IActionResult> Index(int? building, int floor = 1)
+    // shows floor 1. A building or floor that does not exist is not found. A shelf given is
+    // highlighted; the building and floor links leave it out, so changing either clears it.
+    public async Task<IActionResult> Index(int? building, int floor = 1, int? shelf = null)
     {
         List<Building> buildings = await _database.Buildings.OrderBy((Building candidate) => candidate.Name).ToListAsync();
         if (buildings.Count == 0)
@@ -58,7 +59,7 @@ public class HomeController : Controller
         {
             return NotFound();
         }
-        return View(new HomeViewModel { Buildings = buildings, Building = selectedBuilding, Floor = selectedFloor });
+        return View(new HomeViewModel { Buildings = buildings, Building = selectedBuilding, Floor = selectedFloor, HighlightedShelfId = shelf });
     }
 
     [AllowAnonymous]
