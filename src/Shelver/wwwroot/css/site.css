@@ -518,14 +518,32 @@ a:hover {
   border: 1px solid var(--color-border-subtle);
 }
 
+/* The results are swapped in as the search is typed, so they have a box of their own, which
+   passes the space left below the search down to the list. */
+.shelf-add-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
 .search-results {
   min-height: 0;
   overflow-y: auto;
   border: 1px solid var(--color-border-subtle);
 }
 
+/* The form only groups the buttons, so the list inside it is laid out as if it were not
+   there. A search can show the whole catalog, so rows out of view are not laid out or drawn
+   until they scroll near, and count as a row's usual height meanwhile. */
+.search-results-form {
+  display: contents;
+}
+
 .search-results .variant-row {
   padding-right: 1.25rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
 }
 
 .shelf-add p {

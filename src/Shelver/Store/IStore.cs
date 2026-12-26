@@ -33,10 +33,13 @@ public interface IStore
     // printable location field definitions if they do not exist yet.
     Task CreateDefinitionsAsync();
 
-    // This finds variants whose product title, variant title, or SKU contains the text,
-    // ignoring case.
-    Task<List<StoreVariant>> SearchVariantsAsync(string text);
+    Task<List<StoreVariant>> GetAllVariantsAsync();
 
+    // This returns the variants changed after the given time, and every variant of the products
+    // changed after it, since a change to a product may not count as a change to its variants.
+    Task<List<StoreVariant>> GetVariantsChangedSinceAsync(DateTimeOffset since);
+
+    Task<int> CountVariantsAsync();
     Task<List<StoreVariant>> GetVariantsAsync(List<string> variantIds);
     Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId);
     Task<List<StoreVariant>> GetVariantsWithNoShelfAsync();

@@ -70,14 +70,25 @@ public class ShopifyStoreTests
     }
 
     [SkippableFact]
-    public async Task SearchVariants_ProductTitle_FindsVariant()
+    public async Task CountVariants_MatchesEveryVariantRead()
     {
         ShopifyStore store = await CreateStoreAsync();
-        StoreVariant variant = (await store.GetVariantsWithNoShelfAsync()).First();
 
-        List<StoreVariant> variants = await store.SearchVariantsAsync(variant.ProductTitle);
+        Assert.Equal((await store.GetAllVariantsAsync()).Count, await store.CountVariantsAsync());
+    }
 
-        Assert.Contains(variant.Id, variants.Select((StoreVariant found) => found.Id));
+    // Every variant and product changed since 2000, which is all of them, returns every variant
+    // once, through both the variant and the product searches. None changed after tomorrow.
+    [SkippableFact]
+    public async Task GetVariantsChangedSince_ReturnsOnlyVariantsChangedAfterTheTime()
+    {
+        ShopifyStore store = await CreateStoreAsync();
+        List<string> allIds = (await store.GetAllVariantsAsync()).Select((StoreVariant variant) => variant.Id).Order().ToList();
+
+        List<string> changedIds = (await store.GetVariantsChangedSinceAsync(new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero))).Select((StoreVariant variant) => variant.Id).Order().ToList();
+
+        Assert.Equal(allIds, changedIds);
+        Assert.Empty(await store.GetVariantsChangedSinceAsync(DateTimeOffset.UtcNow.AddDays(1)));
     }
 
     private static async Task<ShopifyStore> CreateStoreAsync()

@@ -42,15 +42,20 @@ public class ShopifyStore : IStore
     // This is the most nodes Shopify returns in one request.
     private const int PageSize = 250;
 
-    // A variant without its own image shows its product's main image.
+    // This is how many products' variants are searched for at once.
+    private const int ProductsPerSearch = 50;
+
+    // A variant without its own image shows its product's main image. Pictures are shown at
+    // most 80 pixels wide, so Shopify is asked for them at twice that, for sharp screens,
+    // instead of the full-size photo.
     private const string VariantFields = """
         fragment VariantFields on ProductVariant {
             id
             title
             sku
             inventoryQuantity
-            image { url }
-            product { title featuredMedia { preview { image { url } } } }
+            image { url(transform: { maxWidth: 160, maxHeight: 160 }) }
+            product { title featuredMedia { preview { image { url(transform: { maxWidth: 160, maxHeight: 160 }) } } } }
             location: metafield(namespace: "$app", key: "location") { jsonValue }
             levels: metafield(namespace: "$app", key: "levels") { jsonValue }
             printableLocation: metafield(namespace: "shelver", key: "location") { value }
@@ -150,20 +155,45 @@ public class ShopifyStore : IStore
         }
     }
 
-    // Shopify's search matches whole words and word beginnings across several fields, so it
-    // can find more than the local store's plain text match.
-    public async Task<List<StoreVariant>> SearchVariantsAsync(string text)
+    public async Task<List<StoreVariant>> GetAllVariantsAsync()
     {
-        const string query = """
+        return await FindVariantsAsync(null);
+    }
+
+    // Shopify's search filters take times in UTC, such as '2026-12-25T10:00:00Z'. A product's
+    // variants are found by its numeric ID, the end of its global ID, a few products at a time
+    // so the search text stays short.
+    public async Task<List<StoreVariant>> GetVariantsChangedSinceAsync(DateTimeOffset since)
+    {
+        string changedSince = $"updated_at:>'{since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}'";
+        List<StoreVariant> variants = await FindVariantsAsync(changedSince);
+        const string productsQuery = """
             query($query: String!, $after: String) {
-                productVariants(first: 250, after: $after, query: $query) {
-                    nodes { ...VariantFields }
+                products(first: 250, after: $after, query: $query) {
+                    nodes { id }
                     pageInfo { hasNextPage endCursor }
                 }
             }
-            """ + VariantFields;
-        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?> { ["query"] = text }, (JsonElement data) => data.GetProperty("productVariants"));
-        return nodes.Select(ToStoreVariant).ToList();
+            """;
+        List<JsonElement> products = await ReadAllPagesAsync(productsQuery, new Dictionary<string, object?> { ["query"] = changedSince }, (JsonElement data) => data.GetProperty("products"));
+        foreach (JsonElement[] productsInSearch in products.Chunk(ProductsPerSearch))
+        {
+            string search = string.Join(" OR ", productsInSearch.Select((JsonElement product) => $"product_id:{product.GetProperty("id").GetString()!.Split('/').Last()}"));
+            variants.AddRange(await FindVariantsAsync(search));
+        }
+        return variants.DistinctBy((StoreVariant variant) => variant.Id).ToList();
+    }
+
+    // Without a limit, Shopify stops counting at 10,000.
+    public async Task<int> CountVariantsAsync()
+    {
+        const string query = """
+            query {
+                productVariantsCount(limit: null) { count }
+            }
+            """;
+        JsonElement data = await _client.SendAsync(query, new Dictionary<string, object?>());
+        return data.GetProperty("productVariantsCount").GetProperty("count").GetInt32();
     }
 
     // IDs that no longer exist are left out.
@@ -202,16 +232,7 @@ public class ShopifyStore : IStore
     // Shopify cannot search variants by a metafield, so this reads every variant.
     public async Task<List<StoreVariant>> GetVariantsWithNoShelfAsync()
     {
-        const string query = """
-            query($after: String) {
-                productVariants(first: 250, after: $after) {
-                    nodes { ...VariantFields }
-                    pageInfo { hasNextPage endCursor }
-                }
-            }
-            """ + VariantFields;
-        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?>(), (JsonElement data) => data.GetProperty("productVariants"));
-        return nodes.Select(ToStoreVariant).Where((StoreVariant variant) => variant.Shelves.Count == 0).ToList();
+        return (await GetAllVariantsAsync()).Where((StoreVariant variant) => variant.Shelves.Count == 0).ToList();
     }
 
     public async Task SetVariantShelvesAsync(List<VariantShelves> changes)
@@ -291,6 +312,21 @@ public class ShopifyStore : IStore
             """;
         JsonElement data = await _client.SendAsync(mutation, new Dictionary<string, object?> { ["id"] = shelfId });
         ThrowOnUserErrors(data.GetProperty("metaobjectDelete"));
+    }
+
+    // This reads every variant matching Shopify's search text, or every variant without one.
+    private async Task<List<StoreVariant>> FindVariantsAsync(string? search)
+    {
+        const string query = """
+            query($query: String, $after: String) {
+                productVariants(first: 250, after: $after, query: $query) {
+                    nodes { ...VariantFields }
+                    pageInfo { hasNextPage endCursor }
+                }
+            }
+            """ + VariantFields;
+        List<JsonElement> nodes = await ReadAllPagesAsync(query, new Dictionary<string, object?> { ["query"] = search }, (JsonElement data) => data.GetProperty("productVariants"));
+        return nodes.Select(ToStoreVariant).ToList();
     }
 
     // This follows the connection's pages until the last one. The connection selector returns

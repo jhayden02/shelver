@@ -79,7 +79,10 @@ builder.Services.AddOptions<SignOutLimitsOptions>().Bind(builder.Configuration.G
 // store is first used, which is at startup, so missing or invalid settings stop the app there.
 ShopifySettings shopifySettings = builder.Configuration.GetSection(ShopifySettings.SectionName).Get<ShopifySettings>() ?? new ShopifySettings();
 builder.Services.AddSingleton<ShopifyClient>((IServiceProvider services) => new ShopifyClient(shopifySettings, services.GetRequiredService<TimeProvider>()));
-builder.Services.AddScoped<IStore, ShopifyStore>();
+// The store keeps nothing but the shared client, so one is shared too, which lets the search's
+// copy of the variants keep checking the store after the request that started the check.
+builder.Services.AddSingleton<IStore, ShopifyStore>();
+builder.Services.AddSingleton<VariantCatalog>();
 builder.Services.AddScoped<VariantShelfWriter>();
 
 // Times are read through TimeProvider so tests can move the clock forward.
@@ -125,6 +128,10 @@ using (IServiceScope scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<IStore>().CreateDefinitionsAsync();
 }
+
+// The search's copy of the variants is read in the background, so pages are served at once. A
+// failed read is retried at the next search.
+_ = app.Services.GetRequiredService<VariantCatalog>().LoadAsync();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

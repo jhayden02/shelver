@@ -198,12 +198,76 @@ public class ShelfViewTests
         (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
         await PlaceAsync(factory, "Hammer", new ShelfPlacement { ShelfId = c1.StoreEntryId });
         factory.Store.AddVariant("Hammock");
+        await ReloadCatalogAsync(factory);
         HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
 
         string page = await client.GetStringAsync($"/Shelves/{b6.Id}?edit=true&adding=true&search=ham");
 
         Assert.Contains("On C1", page);
         Assert.Contains("On no shelf", page);
+    }
+
+    [Fact]
+    public async Task GetSearch_ReturnsOnlyTheResults()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        factory.Store.AddVariant("Hammock");
+        await ReloadCatalogAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        string results = await client.GetStringAsync($"/Shelves/{b6.Id}/Search?search=ham");
+
+        Assert.Contains("On no shelf", results);
+        Assert.DoesNotContain("<html", results);
+    }
+
+    [Fact]
+    public async Task GetSearch_ManyMatches_ShowsEveryOne()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        for (int number = 1; number <= 300; number++)
+        {
+            factory.Store.AddVariant($"Hammer {number}");
+        }
+        await ReloadCatalogAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        string results = await client.GetStringAsync($"/Shelves/{b6.Id}/Search?search=ham");
+
+        Assert.Equal(300, results.Split("name=\"variantId\"").Length - 1);
+        Assert.Equal(1, results.Split("__RequestVerificationToken").Length - 1);
+    }
+
+    [Fact]
+    public async Task GetShelf_AddingWithNoSearch_ListsEveryVariant()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        factory.Store.AddVariant("Hammer");
+        factory.Store.AddVariant("Wrench");
+        await ReloadCatalogAsync(factory);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        string page = await client.GetStringAsync($"/Shelves/{b6.Id}?edit=true&adding=true");
+
+        Assert.Contains("Hammer", page);
+        Assert.Contains("Wrench", page);
+    }
+
+    [Fact]
+    public async Task PostAdd_VariantDeleted_SaysItNoLongerExists()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (Shelf b6, Shelf c1) = await SaveShelvesAsync(factory);
+        string variantId = factory.Store.AddVariant("Hammer");
+        factory.Store.DeleteVariant(variantId);
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Auditor);
+
+        HttpResponseMessage response = await ShelverWebApplicationFactory.PostFormAsync(client, $"/Shelves/{b6.Id}?edit=true", $"/Shelves/{b6.Id}/Add", new Dictionary<string, string> { ["variantId"] = variantId, ["search"] = "ham" });
+
+        Assert.Contains("That variant no longer exists in the store.", await response.Content.ReadAsStringAsync());
     }
 
     [Theory]
@@ -251,6 +315,12 @@ public class ShelfViewTests
     }
 
     // Both shelves are on floor 1 of one building, apart from each other.
+    // The app reads its search copy at startup, so variants added after it need another read.
+    private static async Task ReloadCatalogAsync(ShelverWebApplicationFactory factory)
+    {
+        await factory.Services.GetRequiredService<VariantCatalog>().ReloadAsync();
+    }
+
     private static async Task<(Shelf B6, Shelf C1)> SaveShelvesAsync(ShelverWebApplicationFactory factory)
     {
         using IServiceScope scope = factory.Services.CreateScope();

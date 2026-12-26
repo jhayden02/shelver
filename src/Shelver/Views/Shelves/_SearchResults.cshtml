@@ -1,0 +1,32 @@
+@model ShelfViewModel
+
+@* These are the Add search's results, shown in the shelf view and returned alone as the search
+   is typed. An empty search lists every variant. *@
+@if (Model.SearchProblem != null)
+{
+    <p class="alert alert-danger" role="alert">@Model.SearchProblem</p>
+}
+else
+{
+    @if (Model.SearchResults.Count == 0)
+    {
+        <p>No variants match.</p>
+    }
+    @* One form holds every result, so the page carries one antiforgery token however many
+       there are. Each Add button posts its own variant's ID. *@
+    <form asp-action="Add" asp-route-id="@Model.Shelf.Id" method="post" class="search-results-form">
+        <input type="hidden" name="search" value="@Model.Search" />
+        <ul class="variant-list search-results" data-keep-scroll="search-results">
+            @foreach (StoreVariant variant in Model.SearchResults)
+            {
+                bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
+                List<string> shelfNames = variant.Shelves.Select((ShelfPlacement placement) => Model.ShelfNamesByEntryId.GetValueOrDefault(placement.ShelfId)).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
+                <li class="variant-row">
+                    <partial name="_VariantSummary" model="variant" />
+                    <div class="variant-shelves">@(shelfNames.Count == 0 ? "On no shelf" : $"On {string.Join(", ", shelfNames)}")</div>
+                    <button type="submit" name="variantId" value="@variant.Id" class="btn btn-outline-primary" disabled="@isHere">@(isHere ? "Here" : "Add")</button>
+                </li>
+            }
+        </ul>
+    </form>
+}

@@ -42,7 +42,9 @@ public class ShelfViewModel
 
     public string? Search { get; set; }
     public List<StoreVariant> SearchResults { get; set; } = new List<StoreVariant>();
-    public bool HasMoreSearchResults { get; set; }
+
+    // This is why the search could not be answered, if so. It shows with the results.
+    public string? SearchProblem { get; set; }
 
     // This is why the last change or the store's variants could not be loaded, if so.
     public string? Problem { get; set; }

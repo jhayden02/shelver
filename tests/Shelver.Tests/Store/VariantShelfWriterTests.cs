@@ -18,6 +18,7 @@
 *
 ***********************************************************************************************/
 
+using Microsoft.Extensions.Logging.Abstractions;
 using Shelver.Store;
 
 namespace Shelver.Tests.Store;
@@ -31,13 +32,18 @@ public class VariantShelfWriterTests : IDisposable
         _database.Dispose();
     }
 
+    private static VariantCatalog CreateCatalog(IStore store)
+    {
+        return new VariantCatalog(store, TimeProvider.System, NullLogger<VariantCatalog>.Instance);
+    }
+
     [Fact]
     public async Task ChangeShelves_WritesShelfNamesAndLevelsInNameOrder()
     {
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
         _database.AddShelves(new Dictionary<string, string> { ["first"] = "C1", ["second"] = "b6" });
-        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext());
+        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext(), CreateCatalog(store));
 
         await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "first", Levels = new List<int> { 3, 1 } }, new ShelfPlacement { ShelfId = "second" }, new ShelfPlacement { ShelfId = "unknown", Levels = new List<int> { 2 } } });
 
@@ -50,7 +56,7 @@ public class VariantShelfWriterTests : IDisposable
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
         _database.AddShelves(new Dictionary<string, string> { ["first"] = "C1" });
-        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext());
+        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext(), CreateCatalog(store));
         await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "first" } });
 
         await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => new List<ShelfPlacement>());
@@ -62,7 +68,7 @@ public class VariantShelfWriterTests : IDisposable
     {
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
-        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext());
+        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext(), CreateCatalog(store));
         await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = "first" }).ToList());
 
         await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = "second" }).ToList());
@@ -75,8 +81,8 @@ public class VariantShelfWriterTests : IDisposable
     {
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
-        VariantShelfWriter firstWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(100) }, _database.CreateContext());
-        VariantShelfWriter secondWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(300) }, _database.CreateContext());
+        VariantShelfWriter firstWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(100) }, _database.CreateContext(), CreateCatalog(store));
+        VariantShelfWriter secondWriter = new VariantShelfWriter(new ControlledStore(store) { ReadDelay = TimeSpan.FromMilliseconds(300) }, _database.CreateContext(), CreateCatalog(store));
 
         await Task.WhenAll(firstWriter.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = "first" }).ToList()), secondWriter.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = "second" }).ToList()));
 
@@ -88,7 +94,7 @@ public class VariantShelfWriterTests : IDisposable
     {
         FakeStore store = new FakeStore();
         List<string> variantIds = Enumerable.Range(1, IStore.MaxVariantsPerWrite + 5).Select((int number) => store.AddVariant($"Product {number}")).ToList();
-        VariantShelfWriter writer = new VariantShelfWriter(new ControlledStore(store) { FailingWriteNumber = 2 }, _database.CreateContext());
+        VariantShelfWriter writer = new VariantShelfWriter(new ControlledStore(store) { FailingWriteNumber = 2 }, _database.CreateContext(), CreateCatalog(store));
 
         ShelfChangeResult result = await writer.ChangeShelvesAsync(variantIds, (StoreVariant variant) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "shelf" } });
 
@@ -103,12 +109,29 @@ public class VariantShelfWriterTests : IDisposable
     {
         FakeStore store = new FakeStore();
         string variantId = store.AddVariant("Hammer");
-        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext());
+        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext(), CreateCatalog(store));
 
         ShelfChangeResult result = await writer.ChangeShelvesAsync(new List<string> { variantId, "gid://shopify/ProductVariant/999" }, (StoreVariant variant) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "shelf" } });
 
         Assert.Equal(new List<string> { variantId }, result.WrittenVariantIds);
         Assert.Equal(new List<string> { "gid://shopify/ProductVariant/999" }, result.NotWrittenVariantIds);
+        Assert.Equal(new List<string> { "gid://shopify/ProductVariant/999" }, result.MissingVariantIds);
+    }
+
+    [Fact]
+    public async Task ChangeShelves_UpdatesTheSearchCopy()
+    {
+        FakeStore store = new FakeStore();
+        string variantId = store.AddVariant("Hammer");
+        _database.AddShelves(new Dictionary<string, string> { ["first"] = "C1" });
+        VariantCatalog catalog = CreateCatalog(store);
+        await catalog.LoadAsync();
+        VariantShelfWriter writer = new VariantShelfWriter(store, _database.CreateContext(), catalog);
+
+        await writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => new List<ShelfPlacement> { new ShelfPlacement { ShelfId = "first" } });
+
+        StoreVariant found = Assert.Single(await catalog.SearchAsync("hammer"));
+        Assert.Equal(("first", "C1"), (Assert.Single(found.Shelves).ShelfId, found.LocationText));
     }
 }
 
@@ -147,7 +170,9 @@ public class ControlledStore : IStore
     }
 
     public Task CreateDefinitionsAsync() => _store.CreateDefinitionsAsync();
-    public Task<List<StoreVariant>> SearchVariantsAsync(string text) => _store.SearchVariantsAsync(text);
+    public Task<List<StoreVariant>> GetAllVariantsAsync() => _store.GetAllVariantsAsync();
+    public Task<List<StoreVariant>> GetVariantsChangedSinceAsync(DateTimeOffset since) => _store.GetVariantsChangedSinceAsync(since);
+    public Task<int> CountVariantsAsync() => _store.CountVariantsAsync();
     public Task<List<StoreVariant>> GetVariantsOnShelfAsync(string shelfId) => _store.GetVariantsOnShelfAsync(shelfId);
     public Task<List<StoreVariant>> GetVariantsWithNoShelfAsync() => _store.GetVariantsWithNoShelfAsync();
     public Task<string> CreateShelfAsync(ShelfEntry entry) => _store.CreateShelfAsync(entry);

@@ -53,9 +53,11 @@ While editing:
 - **Remove** removes the selected appearances. A variant with none left on this shelf comes
   off it, and if it is on no other shelf, it appears in the No location list on Home.
 - **Add** opens a search of every variant by title or SKU in place of the levels, and greys
-  out the rest of the bar. The first 50 results show, each with the shelves it is on, or that
-  it is on none, in a list that scrolls like the levels. Added variants arrive unplaced. The
-  search stays open for more searches and adds until its **Done**.
+  out the rest of the bar. Results follow the search as it is typed. Every match shows, or
+  every variant while the search is empty, each with the shelves it is on, or that it is on
+  none, in a list that scrolls like the levels. Added variants arrive unplaced. The search
+  stays open for more adds until its **Done**. Adding a variant deleted from the store since
+  the search says so.
 
 To move a variant to another shelf, remove it here, switch to View, then add it from the other
 shelf's view.

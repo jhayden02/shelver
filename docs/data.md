@@ -25,8 +25,8 @@ fake of the interface instead of a live store.
 
 The interface can:
 
-- Find variants by product title, variant title, or SKU, and read variants by ID: title, SKU,
-  image, total quantity, and the shelves each is on.
+- Read every variant, the variants changed since a given time, the number of variants, and
+  variants by ID: title, SKU, image, total quantity, and the shelves each is on.
 - List the variants on a shelf, and the variants on no shelf.
 - Replace the whole list of shelves for up to 8 variants at once. See
   [Sync rules](#sync-rules).
@@ -36,8 +36,7 @@ The interface can:
 IDs are Shopify's global IDs, such as `gid://shopify/Metaobject/123`.
 
 Shopify cannot search variants by a metafield, so finding the variants on no shelf reads every
-variant. Its search matches whole words and word beginnings across several fields, including
-the vendor.
+variant.
 
 ### Connecting to Shopify
 
@@ -125,6 +124,11 @@ from the store each time it is opened.**
 - shelver reads products and quantities from the store each time a shelf view is opened. It
   does not receive push notifications, because a locally hosted install has no public address
   for webhooks.
+- The Add search searches a copy of every variant that shelver keeps in memory, not in its
+  database. The copy is read in full at startup. Each time Add opens, shelver asks the store in
+  the background for the variants and products changed since its last check, and for the
+  number of variants, and reads the whole copy again if the number differs. Every write updates
+  the copy. The copy is only searched: a change always reads the variant from the store first.
 - Loading a save overwrites every location field from the save. See
   [Recovery](accounts.md#recovery).
 

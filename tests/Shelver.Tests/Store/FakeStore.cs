@@ -30,6 +30,7 @@ public class FakeStore : IStore
     private readonly object _lock = new object();
     private readonly List<StoreVariant> _variants = new List<StoreVariant>();
     private readonly List<ShelfEntry> _shelves = new List<ShelfEntry>();
+    private readonly Dictionary<string, DateTimeOffset> _changedAtById = new Dictionary<string, DateTimeOffset>();
     private int _nextId = 1;
 
     // When set, every shelf entry change is refused with this message, the way Shopify refuses
@@ -51,7 +52,25 @@ public class FakeStore : IStore
         {
             StoreVariant variant = new StoreVariant { Id = $"gid://shopify/ProductVariant/{_nextId++}", ProductTitle = productTitle, VariantTitle = variantTitle, Sku = sku };
             _variants.Add(variant);
+            _changedAtById[variant.Id] = DateTimeOffset.UtcNow;
             return variant.Id;
+        }
+    }
+
+    public void RenameProduct(string variantId, string productTitle)
+    {
+        lock (_lock)
+        {
+            _variants.Single((StoreVariant variant) => variant.Id == variantId).ProductTitle = productTitle;
+            _changedAtById[variantId] = DateTimeOffset.UtcNow;
+        }
+    }
+
+    public void DeleteVariant(string variantId)
+    {
+        lock (_lock)
+        {
+            _variants.RemoveAll((StoreVariant variant) => variant.Id == variantId);
         }
     }
 
@@ -60,11 +79,27 @@ public class FakeStore : IStore
         return Task.CompletedTask;
     }
 
-    public Task<List<StoreVariant>> SearchVariantsAsync(string text)
+    public Task<List<StoreVariant>> GetAllVariantsAsync()
     {
         lock (_lock)
         {
-            return Task.FromResult(_variants.Where((StoreVariant variant) => $"{variant.ProductTitle} {variant.VariantTitle} {variant.Sku}".Contains(text, StringComparison.OrdinalIgnoreCase)).Select(Copy).ToList());
+            return Task.FromResult(_variants.Select(Copy).ToList());
+        }
+    }
+
+    public Task<List<StoreVariant>> GetVariantsChangedSinceAsync(DateTimeOffset since)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Where((StoreVariant variant) => _changedAtById[variant.Id] > since).Select(Copy).ToList());
+        }
+    }
+
+    public Task<int> CountVariantsAsync()
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(_variants.Count);
         }
     }
 

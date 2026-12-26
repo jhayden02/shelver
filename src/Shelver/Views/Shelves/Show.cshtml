@@ -48,43 +48,19 @@
         }
 
         @* While adding, the search stays open until Done, and the rest of the bar is greyed
-           out. Searching reloads the page with the results. Each result is added on its own. *@
+           out. The page's script replaces the results as the search is typed. Without it,
+           Enter reloads the page with them. Each result is added on its own. *@
         @if (Model.IsAdding)
         {
             <div class="shelf-add">
-                <form asp-action="Show" asp-route-id="@Model.Shelf.Id" method="get" class="d-flex gap-2">
+                <form asp-action="Show" asp-route-id="@Model.Shelf.Id" method="get" data-results-url="@Url.Action("Search", new { id = Model.Shelf.Id })">
                     <input type="hidden" name="edit" value="true" />
                     <input type="hidden" name="adding" value="true" />
-                    <input name="search" value="@Model.Search" class="form-control" placeholder="Search all variants by title or SKU" aria-label="Search all variants to add" />
-                    <button type="submit" class="btn btn-outline-primary">Search</button>
+                    <input name="search" value="@Model.Search" class="form-control" placeholder="Search all variants by title or SKU" aria-label="Search all variants to add" autocomplete="off" />
                 </form>
-                @if (!string.IsNullOrWhiteSpace(Model.Search))
-                {
-                    @if (Model.SearchResults.Count == 0)
-                    {
-                        <p>No variants match.</p>
-                    }
-                    <ul class="variant-list search-results" data-keep-scroll="search-results">
-                        @foreach (StoreVariant variant in Model.SearchResults)
-                        {
-                            bool isHere = variant.Shelves.Any((ShelfPlacement placement) => placement.ShelfId == Model.Shelf.StoreEntryId);
-                            List<string> shelfNames = variant.Shelves.Select((ShelfPlacement placement) => Model.ShelfNamesByEntryId.GetValueOrDefault(placement.ShelfId)).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).ToList();
-                            <li class="variant-row">
-                                <partial name="_VariantSummary" model="variant" />
-                                <div class="variant-shelves">@(shelfNames.Count == 0 ? "On no shelf" : $"On {string.Join(", ", shelfNames)}")</div>
-                                <form asp-action="Add" asp-route-id="@Model.Shelf.Id" method="post">
-                                    <input type="hidden" name="variantId" value="@variant.Id" />
-                                    <input type="hidden" name="search" value="@Model.Search" />
-                                    <button type="submit" class="btn btn-outline-primary" disabled="@isHere">@(isHere ? "Here" : "Add")</button>
-                                </form>
-                            </li>
-                        }
-                    </ul>
-                    @if (Model.HasMoreSearchResults)
-                    {
-                        <p>Showing the first 50. Narrow the search to see the rest.</p>
-                    }
-                }
+                <div id="search-results" class="shelf-add-results">
+                    <partial name="_SearchResults" model="Model" />
+                </div>
             </div>
         }
 
@@ -177,7 +153,7 @@
             }
             else
             {
-                <img class="variant-image" src="@variant.ImageUrl" alt="@variant.ProductTitle" loading="lazy" />
+                <img class="variant-image" src="@variant.ImageUrl" alt="@variant.ProductTitle" loading="lazy" decoding="async" />
             }
             <div class="variant-tile-sku">@(variant.Sku == "" ? "No SKU" : variant.Sku)</div>
         </div>

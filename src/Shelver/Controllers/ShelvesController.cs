@@ -32,18 +32,19 @@ namespace Shelver.Controllers;
 // is the unplaced area. Every change redirects back to the view while editing.
 public class ShelvesController : Controller
 {
-    private const int MaxSearchResults = 50;
     private const string ProblemKey = "ShelfProblem";
 
     private readonly ShelverDbContext _database;
     private readonly IStore _store;
     private readonly VariantShelfWriter _writer;
+    private readonly VariantCatalog _catalog;
 
-    public ShelvesController(ShelverDbContext database, IStore store, VariantShelfWriter writer)
+    public ShelvesController(ShelverDbContext database, IStore store, VariantShelfWriter writer, VariantCatalog catalog)
     {
         _database = database;
         _store = store;
         _writer = writer;
+        _catalog = catalog;
     }
 
     [HttpGet("Shelves/{id:int}")]
@@ -72,18 +73,37 @@ public class ShelvesController : Controller
             // While adding, the shelf's levels are hidden, so they are not read.
             List<StoreVariant> variants = shelf.StoreEntryId == "" || model.IsAdding ? new List<StoreVariant>() : await _store.GetVariantsOnShelfAsync(shelf.StoreEntryId);
             model.Appearances = variants.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).SelectMany((StoreVariant variant) => ToAppearances(variant, shelf.StoreEntryId)).ToList();
-            if (model.IsAdding && !string.IsNullOrWhiteSpace(search))
-            {
-                List<StoreVariant> found = await _store.SearchVariantsAsync(search.Trim());
-                model.SearchResults = found.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).Take(MaxSearchResults).ToList();
-                model.HasMoreSearchResults = found.Count > MaxSearchResults;
-            }
         }
         catch (Exception exception) when (StoreFailure.Is(exception))
         {
             model.Problem = $"The store could not be read. {exception.Message}";
         }
+        // The check runs in the background, so the search answers from the copy as it is.
+        if (model.IsAdding)
+        {
+            _ = _catalog.CheckForChangesAsync();
+            await FindAsync(model);
+        }
         return View(model);
+    }
+
+    // This returns only the search's results, which the Add search shows as the user types.
+    [HttpGet("Shelves/{id:int}/Search")]
+    public async Task<IActionResult> Search(int id, string? search)
+    {
+        Shelf? shelf = await _database.Shelves.SingleOrDefaultAsync((Shelf candidate) => candidate.Id == id);
+        if (shelf == null)
+        {
+            return NotFound();
+        }
+        ShelfViewModel model = new ShelfViewModel
+        {
+            Shelf = shelf,
+            Search = search,
+            ShelfNamesByEntryId = await _database.Shelves.ToDictionaryAsync((Shelf candidate) => candidate.StoreEntryId, (Shelf candidate) => candidate.Name)
+        };
+        await FindAsync(model);
+        return PartialView("_SearchResults", model);
     }
 
     // Move takes the selected appearances off their levels and puts the variants on the given
@@ -127,6 +147,22 @@ public class ShelvesController : Controller
         ShelfChangeResult result = await _writer.ChangeShelvesAsync(new List<string> { variantId }, (StoreVariant variant) => variant.Shelves.Append(new ShelfPlacement { ShelfId = shelf.StoreEntryId }).ToList());
         KeepProblem(result, 1);
         return RedirectToAction(nameof(Show), new { id, edit = true, adding = true, search });
+    }
+
+    // This searches the copy of the store's variants for the model's search text and keeps
+    // every match, so any variant can be found from any part of its title or SKU. An empty
+    // search matches every variant.
+    private async Task FindAsync(ShelfViewModel model)
+    {
+        try
+        {
+            List<StoreVariant> found = await _catalog.SearchAsync((model.Search ?? "").Trim());
+            model.SearchResults = found.OrderBy((StoreVariant variant) => variant.ProductTitle).ThenBy((StoreVariant variant) => variant.VariantTitle).ThenBy((StoreVariant variant) => variant.Sku).ToList();
+        }
+        catch (Exception exception) when (StoreFailure.Is(exception))
+        {
+            model.SearchProblem = $"The store's variants could not be read. {exception.Message}";
+        }
     }
 
     // The change receives a variant's levels on this shelf and the levels selected for it,
@@ -213,6 +249,10 @@ public class ShelvesController : Controller
         if (result.Error != null)
         {
             TempData[ProblemKey] = $"{result.NotWrittenVariantIds.Count} of {variantCount} variants were not changed. {result.Error}";
+        }
+        else if (result.MissingVariantIds.Count > 0)
+        {
+            TempData[ProblemKey] = variantCount == 1 ? "That variant no longer exists in the store." : $"{result.MissingVariantIds.Count} of {variantCount} variants no longer exist in the store.";
         }
     }
 }
