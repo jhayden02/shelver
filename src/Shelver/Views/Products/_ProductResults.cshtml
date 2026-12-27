@@ -1,0 +1,25 @@
+@model ProductsViewModel
+
+@* These are the results, shown on the page and returned alone as the search is typed. An empty
+   search lists every variant. Each row is one link to its variant, keeping the search and
+   sort. *@
+@if (Model.Problem != null)
+{
+    <p class="alert alert-danger mb-0" role="alert">@Model.Problem</p>
+}
+else
+{
+    @if (Model.Results.Count == 0)
+    {
+        <p class="mb-0">No variants match.</p>
+    }
+    <div class="variant-list search-results" data-keep-scroll="search-results">
+        @foreach (StoreVariant variant in Model.Results)
+        {
+            <a class="variant-row product-row" asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="@(Model.Sort == "status" ? "status" : null)" asp-route-variant="@variant.Id">
+                <partial name="~/Views/Shelves/_VariantSummary.cshtml" model="variant" />
+                <div class="variant-shelves">@(variant.Shelves.Count == 0 ? "No shelf" : variant.LocationText)</div>
+            </a>
+        }
+    </div>
+}

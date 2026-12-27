@@ -124,11 +124,12 @@ from the store each time it is opened.**
 - shelver reads products and quantities from the store each time a shelf view is opened. It
   does not receive push notifications, because a locally hosted install has no public address
   for webhooks.
-- The Add search searches a copy of every variant that shelver keeps in memory, not in its
-  database. The copy is read in full at startup. Each time Add opens, shelver asks the store in
-  the background for the variants and products changed since its last check, and for the
-  number of variants, and reads the whole copy again if the number differs. Every write updates
-  the copy. The copy is only searched: a change always reads the variant from the store first.
+- The Add search and [Products](pages/products.md) search a copy of every variant that shelver
+  keeps in memory, not in its database. The copy is read in full at startup. Each time Add or
+  Products opens, shelver asks the store in the background for the variants and products changed
+  since its last check, and for the number of variants, and reads the whole copy again if the
+  number differs. Every write updates the copy. The copy is only read: a change always reads
+  the variant from the store first.
 - Loading a save overwrites every location field from the save. See
   [Recovery](accounts.md#recovery).
 

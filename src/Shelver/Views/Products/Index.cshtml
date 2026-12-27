@@ -1,0 +1,73 @@
+@model ProductsViewModel
+@{
+    ViewData["Title"] = "Products";
+}
+
+@* The page fits the screen. While the results are shown, the search stays in view and the
+   results scroll below it. *@
+<div class="products-view">
+    <div class="group-box">
+        @if (Model.VariantId == null)
+        {
+            @* The switch works like the Shelves page's, and keeps the search. *@
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="page-title mb-0 me-auto">Products</h1>
+                <span id="product-sort-label">Sort by</span>
+                <div class="btn-group" role="group" aria-labelledby="product-sort-label">
+                    <a class="btn @(Model.Sort == "name" ? "btn-primary" : "btn-secondary")" aria-current="@(Model.Sort == "name" ? "true" : null)" asp-action="Index" asp-route-search="@Model.Search">Name</a>
+                    <a class="btn @(Model.Sort == "status" ? "btn-primary" : "btn-secondary")" aria-current="@(Model.Sort == "status" ? "true" : null)" asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="status">Status</a>
+                </div>
+            </div>
+            @* The page's script replaces the results as the search is typed. Without it, Enter
+               reloads the page with them. *@
+            <form asp-action="Index" method="get" data-results-url="@Url.Action("Results", new { sort = Model.Sort == "status" ? "status" : null })">
+                @if (Model.Sort == "status")
+                {
+                    <input type="hidden" name="sort" value="status" />
+                }
+                <input name="search" value="@Model.Search" class="form-control" placeholder="Search all variants by title or SKU" aria-label="Search all variants" autocomplete="off" />
+            </form>
+            <div id="search-results" class="search-area">
+                <partial name="_ProductResults" model="Model" />
+            </div>
+        }
+        else
+        {
+            <div>
+                <a asp-action="Index" asp-route-search="@Model.Search" asp-route-sort="@(Model.Sort == "status" ? "status" : null)">Back</a>
+            </div>
+            @if (Model.Problem != null)
+            {
+                <p class="alert alert-danger mb-0" role="alert">@Model.Problem</p>
+            }
+            else if (Model.Variant != null)
+            {
+                <div class="variant-row">
+                    <partial name="~/Views/Shelves/_VariantSummary.cshtml" model="Model.Variant" />
+                </div>
+                @if (Model.Shelves.Count == 0)
+                {
+                    <p class="mb-0">No shelf</p>
+                }
+                else
+                {
+                    @* Each row is one link, so tapping anywhere on it opens the shelf. *@
+                    <div class="list-group shelf-list">
+                        @foreach (ProductShelf shelf in Model.Shelves)
+                        {
+                            <a class="list-group-item list-group-item-action shelf-list-row" asp-controller="Shelves" asp-action="Show" asp-route-id="@shelf.Id">
+                                <strong>@shelf.Name</strong>
+                                <span>@shelf.Levels</span>
+                                <span>@shelf.BuildingName, floor @shelf.FloorNumber</span>
+                            </a>
+                        }
+                    </div>
+                }
+            }
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/live-search.js" asp-append-version="true"></script>
+}

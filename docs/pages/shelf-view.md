@@ -51,7 +51,7 @@ While editing:
   - **Copy** adds the tapped level to the selected variants, keeping their current levels. The
     unplaced area is not a target for Copy.
 - **Remove** removes the selected appearances. A variant with none left on this shelf comes
-  off it, and if it is on no other shelf, it appears in the No location list on Home.
+  off it, and if it is on no other shelf, it shows "No shelf" on [Products](products.md).
 - **Add** opens a search of every variant by title or SKU in place of the levels, and greys
   out the rest of the bar. Results follow the search as it is typed. Every match shows, or
   every variant while the search is empty, each with the shelves it is on, or that it is on

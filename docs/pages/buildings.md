@@ -102,7 +102,7 @@ A change that would break a rule is refused.
   updates the entry first. If the store refuses, nothing changes. Saving a shelf then rewrites
   its variants' printable locations. See [data.md](../data.md#shelves-in-shopify).
 - Deleting a shelf takes it off every variant on it, then deletes its entry. Variants on no
-  other shelf then appear in the No location list on [Home](home.md).
+  other shelf then show "No shelf" on [Products](products.md).
 
 ## Deleting a building
 

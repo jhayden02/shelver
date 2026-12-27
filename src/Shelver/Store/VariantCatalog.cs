@@ -20,9 +20,10 @@
 
 namespace Shelver.Store;
 
-// This is a copy of every variant in the store, kept in memory so the Add search answers as
-// the user types. It is only searched: every change reads the variant from the store first.
-// It is read in full at startup, and each time Add opens it is checked against the store.
+// This is a copy of every variant in the store, kept in memory so the Add search and the
+// Products page answer as the user types. It is only read: every change reads the variant from
+// the store first. It is read in full at startup, and each time Add or Products opens it is
+// checked against the store.
 public class VariantCatalog
 {
     // The store's search can take a moment to see a change, so each check looks back this far
@@ -76,18 +77,21 @@ public class VariantCatalog
     // even while it is being read again.
     public async Task<List<StoreVariant>> SearchAsync(string text)
     {
-        bool hasRead;
-        lock (_lock)
-        {
-            hasRead = _hasRead;
-        }
-        if (!hasRead)
-        {
-            await LoadAsync();
-        }
+        await WaitForFirstReadAsync();
         lock (_lock)
         {
             return _variantsById.Values.Where((StoreVariant variant) => variant.ProductTitle.Contains(text, StringComparison.OrdinalIgnoreCase) || variant.VariantTitle.Contains(text, StringComparison.OrdinalIgnoreCase) || variant.Sku.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+
+    // This returns the variant with the ID, or null when the copy has none, waiting for the
+    // first full read as a search does.
+    public async Task<StoreVariant?> FindAsync(string variantId)
+    {
+        await WaitForFirstReadAsync();
+        lock (_lock)
+        {
+            return _variantsById.GetValueOrDefault(variantId);
         }
     }
 
@@ -135,6 +139,19 @@ public class VariantCatalog
             {
                 _variantsById.Remove(variantId);
             }
+        }
+    }
+
+    private async Task WaitForFirstReadAsync()
+    {
+        bool hasRead;
+        lock (_lock)
+        {
+            hasRead = _hasRead;
+        }
+        if (!hasRead)
+        {
+            await LoadAsync();
         }
     }
 

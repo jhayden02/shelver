@@ -247,18 +247,21 @@ body {
   height: auto;
 }
 
-/* On Home, in the editor, and in the shelf view, the page is exactly the screen's height, less
-   the footer's 60px, and spans its whole width, so the top bar and footer are always in view.
-   The floor's area, or the shelf, takes whatever height is left between them. */
+/* On Home, in the editor, in the shelf view, and on Products, the page is exactly the screen's
+   height, less the footer's 60px, and spans its whole width, so the top bar and footer are
+   always in view. The floor's area, the shelf, or the products take whatever height is left
+   between them. */
 body:has(.floor-fit),
-body:has(.shelf-view) {
+body:has(.shelf-view),
+body:has(.products-view) {
   display: flex;
   flex-direction: column;
   height: calc(100dvh - 60px);
 }
 
 body:has(.floor-fit) > .container,
-body:has(.shelf-view) > .container {
+body:has(.shelf-view) > .container,
+body:has(.products-view) > .container {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -267,7 +270,8 @@ body:has(.shelf-view) > .container {
 }
 
 body:has(.floor-fit) main,
-body:has(.shelf-view) main {
+body:has(.shelf-view) main,
+body:has(.products-view) main {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -564,9 +568,40 @@ a:hover {
   border: 1px solid var(--color-border-subtle);
 }
 
+/* Products is one column like the shelf view, and its box grows until it fills the height
+   left, and then its results scroll inside it below the search. */
+.products-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 48rem;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.products-view > .group-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+/* Each result is a link to its variant, so it is drawn as a plain row that darkens under the
+   pointer. */
+.product-row {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.product-row:hover {
+  color: var(--color-text);
+  background-color: var(--color-button-hover);
+}
+
 /* The results are swapped in as the search is typed, so they have a box of their own, which
    passes the space left below the search down to the list. */
-.shelf-add-results {
+.shelf-add-results,
+.search-area {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
