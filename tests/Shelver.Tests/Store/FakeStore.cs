@@ -50,7 +50,8 @@ public class FakeStore : IStore
     {
         lock (_lock)
         {
-            StoreVariant variant = new StoreVariant { Id = $"gid://shopify/ProductVariant/{_nextId++}", ProductTitle = productTitle, VariantTitle = variantTitle, Sku = sku };
+            int id = _nextId++;
+            StoreVariant variant = new StoreVariant { Id = $"gid://shopify/ProductVariant/{id}", ProductTitle = productTitle, VariantAdminUrl = $"https://example.myshopify.com/admin/products/{id}/variants/{id}", VariantTitle = variantTitle, Sku = sku };
             _variants.Add(variant);
             _changedAtById[variant.Id] = DateTimeOffset.UtcNow;
             return variant.Id;
@@ -193,6 +194,6 @@ public class FakeStore : IStore
     // Callers get copies, so changing a returned list cannot change the store without a write.
     private static StoreVariant Copy(StoreVariant variant)
     {
-        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, Shelves = variant.Shelves.Select((ShelfPlacement shelf) => new ShelfPlacement { ShelfId = shelf.ShelfId, Levels = shelf.Levels.ToList() }).ToList(), LocationText = variant.LocationText };
+        return new StoreVariant { Id = variant.Id, ProductTitle = variant.ProductTitle, VariantAdminUrl = variant.VariantAdminUrl, VariantTitle = variant.VariantTitle, Sku = variant.Sku, ImageUrl = variant.ImageUrl, TotalQuantity = variant.TotalQuantity, Shelves = variant.Shelves.Select((ShelfPlacement shelf) => new ShelfPlacement { ShelfId = shelf.ShelfId, Levels = shelf.Levels.ToList() }).ToList(), LocationText = variant.LocationText };
     }
 }

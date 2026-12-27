@@ -64,6 +64,7 @@ public class ShelfViewTests
         Assert.Contains("class=\"variant-tile-sku\">HAM-1<", page);
         Assert.Contains("class=\"variant-tile-details\"", page);
         Assert.Contains("Quantity: <span class=\"variant-quantity-number\">0</span>", page);
+        Assert.Contains($"href=\"https://example.myshopify.com/admin/products/{variantId[(variantId.LastIndexOf('/') + 1)..]}/variants/{variantId[(variantId.LastIndexOf('/') + 1)..]}\" target=\"_blank\" rel=\"noopener\">View in Shopify</a>", page);
     }
 
     [Fact]

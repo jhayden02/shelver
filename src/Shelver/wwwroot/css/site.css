@@ -38,8 +38,9 @@
   --color-button-hover: #d0d0d0;
   --color-button-active: #b8b8b8;
   --color-group: #b0b0b0;
-  --color-level: #ffffe1;
   --color-highlight: #ffd800;
+  --color-selection: #fff7cc;
+  --color-level-stripe: #d0d0d0;
   --color-floor-line: #000000;
   --color-floor-wall: #b4b4b4;
   --color-floor-door: #dcdcdc;
@@ -633,14 +634,23 @@ a:hover {
 
 .shelf-level {
   margin-top: 0.75rem;
-  background-color: var(--color-level);
+  background-color: var(--color-background);
   border: 1px solid var(--color-border-subtle);
 }
 
+/* The heading is white with grey diagonal stripes, so it stands out over the level's grey
+   body. Its title sits on a white label, so the stripes do not run behind the text. */
 .shelf-level-header {
   display: flex;
   padding: 0.5rem 0.75rem;
+  background-color: var(--color-surface);
+  background-image: repeating-linear-gradient(135deg, var(--color-surface) 0 6px, var(--color-level-stripe) 6px 8px);
   border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.shelf-level-label {
+  padding: 0.125rem 0.5rem;
+  background-color: var(--color-surface);
 }
 
 .variant-list {
@@ -681,21 +691,28 @@ a:hover {
 }
 
 /* Each variant on the shelf is a tile with its picture and SKU, side by side and wrapping onto
-   new lines, like the shelf itself. Search results are rows instead. */
+   new lines, like the shelf itself. Search results are rows instead. The tiles are a grid of
+   as many columns as fit, stretched to share the space left over, so every full row fills the
+   level's width. The list items are left out of the layout, so the tiles are the grid's own
+   items. */
 .variant-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  grid-auto-flow: dense;
   gap: 0.5rem;
   margin: 0;
   padding: 0.5rem;
   list-style: none;
 }
 
-.variant-tile {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+.variant-tiles > li {
+  display: contents;
+}
+
+/* While editing, the tile is the label around its checkbox. While viewing, the label is left
+   out of the layout too, so its face is the tile and its details can span the whole row. */
+.variant-select,
+.variant-peek .variant-tile-face {
   padding: 0.25rem;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
@@ -703,21 +720,22 @@ a:hover {
   user-select: none;
 }
 
-.variant-tile:has(input:focus-visible) {
+.variant-peek {
+  display: contents;
+}
+
+.variant-select:has(input:focus-visible),
+.variant-peek:has(input:focus-visible) .variant-tile-face {
   box-shadow: 0 0 0 2px var(--color-focus);
 }
 
-/* The face and the details stretch to the tile's height, and the SKU and the quantity sit at
-   the bottom of each. The face's padding at the bottom matches the details box's padding and
-   border, so the two line up. */
+/* The SKU sits at the bottom of the face, so the SKUs in a row line up. */
 .variant-tile-face {
   display: flex;
   flex-direction: column;
-  align-self: stretch;
   align-items: center;
   gap: 0.25rem;
-  width: 5.5rem;
-  padding-bottom: calc(0.375rem + 1px);
+  height: 100%;
 }
 
 .variant-tile .variant-image {
@@ -734,34 +752,37 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-/* While viewing, a selected tile widens to show its details in a filled box beside its
-   picture. */
+/* While viewing, a selected tile's details open as a filled strip across the whole row below
+   it, with the admin link at its right. Placing the grid densely lets the tiles after the selected one finish its row first, so
+   rows stay full and in order. */
 .variant-tile-details {
   display: none;
-  width: 14rem;
-  max-width: calc(100vw - 9rem);
+  grid-column: 1 / -1;
   padding: 0.375rem 0.5rem;
   font-size: 0.875rem;
-  background-color: var(--color-button);
+  background-color: var(--color-selection);
   border: 1px solid var(--color-border-subtle);
+  cursor: pointer;
 }
 
-.variant-peek:has(input:checked) {
+.variant-peek:has(input:checked) .variant-tile-face {
+  background-color: var(--color-selection);
   box-shadow: inset 0 0 0 2px var(--color-focus);
 }
 
 .variant-peek:has(input:checked) .variant-tile-details {
   display: flex;
-  flex-direction: column;
-  align-self: stretch;
+  align-items: center;
+  gap: 1rem;
+}
+
+.variant-tile-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .variant-quantity {
-  margin-top: auto;
   padding-top: 0.25rem;
-  font-size: 0.8rem;
-  line-height: 1.2;
-  text-align: center;
 }
 
 .variant-quantity-number {
@@ -770,7 +791,7 @@ a:hover {
 
 /* While editing, selected tiles are highlighted. */
 .variant-select:has(input:checked) {
-  background-color: var(--color-button-active);
+  background-color: var(--color-selection);
   box-shadow: inset 0 0 0 2px var(--color-focus);
 }
 

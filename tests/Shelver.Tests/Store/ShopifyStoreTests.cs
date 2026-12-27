@@ -45,6 +45,7 @@ public class ShopifyStoreTests
             Assert.Contains(variant.Id, (await store.GetVariantsOnShelfAsync(shelfId)).Select((StoreVariant onShelf) => onShelf.Id));
             StoreVariant written = Assert.Single(await store.GetVariantsAsync(new List<string> { variant.Id }));
             Assert.Equal("Test, Test unplaced", written.LocationText);
+            Assert.Matches(@"^https://[a-z0-9-]+\.myshopify\.com/admin/products/[0-9]+/variants/" + variant.Id[(variant.Id.LastIndexOf('/') + 1)..] + "$", written.VariantAdminUrl);
             List<ShelfPlacement> shelves = written.Shelves;
             Assert.Equal(new List<string> { shelfId, unplacedShelfId }, shelves.Select((ShelfPlacement shelf) => shelf.ShelfId));
             Assert.Equal(new List<int> { 1, 3 }, shelves[0].Levels);

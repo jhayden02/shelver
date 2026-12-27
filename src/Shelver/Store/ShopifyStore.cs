@@ -55,7 +55,7 @@ public class ShopifyStore : IStore
             sku
             inventoryQuantity
             image { url(transform: { maxWidth: 160, maxHeight: 160 }) }
-            product { title featuredMedia { preview { image { url(transform: { maxWidth: 160, maxHeight: 160 }) } } } }
+            product { id title featuredMedia { preview { image { url(transform: { maxWidth: 160, maxHeight: 160 }) } } } }
             location: metafield(namespace: "$app", key: "location") { jsonValue }
             levels: metafield(namespace: "$app", key: "levels") { jsonValue }
             printableLocation: metafield(namespace: "shelver", key: "location") { value }
@@ -375,7 +375,7 @@ public class ShopifyStore : IStore
     // An empty location field is stored as an empty list, and a variant that was never placed
     // has no field at all. Both mean the variant is on no shelf. Levels are looked up for each
     // shelf in the location field, so levels for any other shelf are ignored.
-    private static StoreVariant ToStoreVariant(JsonElement node)
+    private StoreVariant ToStoreVariant(JsonElement node)
     {
         JsonElement product = node.GetProperty("product");
         JsonElement location = node.GetProperty("location");
@@ -386,6 +386,7 @@ public class ShopifyStore : IStore
         {
             Id = node.GetProperty("id").GetString()!,
             ProductTitle = product.GetProperty("title").GetString()!,
+            VariantAdminUrl = $"https://{_client.Domain}/admin/products/{NumericId(product.GetProperty("id").GetString()!)}/variants/{NumericId(node.GetProperty("id").GetString()!)}",
             VariantTitle = node.GetProperty("title").GetString()!,
             Sku = node.GetProperty("sku").GetString() ?? "",
             ImageUrl = ReadImageUrl(node.GetProperty("image")) ?? ReadProductImageUrl(product.GetProperty("featuredMedia")),
@@ -393,6 +394,13 @@ public class ShopifyStore : IStore
             Shelves = shelfIds.Select((string shelfId) => new ShelfPlacement { ShelfId = shelfId, Levels = levelsByShelf.GetValueOrDefault(shelfId) ?? new List<int>() }).ToList(),
             LocationText = node.GetProperty("printableLocation").ValueKind == JsonValueKind.Null ? "" : node.GetProperty("printableLocation").GetProperty("value").GetString()!
         };
+    }
+
+    // A global ID such as gid://shopify/Product/123 ends with the number the admin's addresses
+    // use.
+    private static string NumericId(string globalId)
+    {
+        return globalId[(globalId.LastIndexOf('/') + 1)..];
     }
 
     private static string? ReadImageUrl(JsonElement image)

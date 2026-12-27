@@ -54,6 +54,9 @@ public class ShopifyClient
 
     // This returns the response's data. Errors in the request itself are thrown; errors in a
     // mutation's input come back in its userErrors, which the caller checks.
+    // This is the store's permanent domain, which also leads to the store's admin.
+    public string Domain => _settings.Domain;
+
     public async Task<JsonElement> SendAsync(string query, Dictionary<string, object?> variables)
     {
         using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, $"https://{_settings.Domain}/admin/api/{ApiVersion}/graphql.json");

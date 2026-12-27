@@ -24,6 +24,9 @@ public class StoreVariant
 {
     public string Id { get; set; } = "";
     public string ProductTitle { get; set; } = "";
+
+    // This opens the variant in the store's admin.
+    public string VariantAdminUrl { get; set; } = "";
     public string VariantTitle { get; set; } = "";
     public string Sku { get; set; } = "";
     public string? ImageUrl { get; set; }

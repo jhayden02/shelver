@@ -21,17 +21,18 @@ Auditors and Administrators. Designed for a tablet.
 - The shelf is drawn as its levels, top to bottom, each listing its variants sorted by title,
   then SKU. A variant on several levels appears on each.
 - Each variant is a tile with its picture and SKU, side by side and wrapping onto new lines,
-  like the shelf itself.
-- While not editing, tapping a tile selects it, and it widens to show its title, quantity,
-  and other shelves. Only one tile is selected at a time; tapping it again closes it. A
-  variant on several shelves shows the store's total quantity. See
+  like the shelf itself. Tiles stretch so each full row fills the level's width.
+- While not editing, tapping a tile selects it, and its title, quantity, and other shelves
+  open in a strip across the level below its row, with a link that opens the variant in the
+  store's admin in a new tab. Only one tile is selected at a time; tapping it again closes
+  it. A variant on several shelves shows the store's total quantity. See
   [data.md](../data.md#quantities).
 - An **unplaced** area holds variants the store lists on this shelf without a level.
   Placing them is optional.
 
 ## Editing
 
-A **Shelf mode** switch beside the back link shows **View** and **Edit**, with the current
+A **Shelf mode** switch beside Show location shows **View** and **Edit**, with the current
 mode filled: View in the primary color, Edit in orange. Any number of users can edit the same
 shelf at once.
 
@@ -39,7 +40,7 @@ While editing:
 
 - **Select:** tap a variant to select that appearance of it. A variant on several levels can
   have one level selected and not another. Any number can be selected, and selected tiles do
-  not widen.
+  not open.
 - A bar between the shelf's name and its levels holds **Add**, **Remove**, **Move**, and
   **Copy**. Move, Copy, and Remove are greyed out until a variant is selected, and Add while
   any is.

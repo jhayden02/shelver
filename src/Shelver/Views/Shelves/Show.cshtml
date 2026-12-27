@@ -106,11 +106,11 @@
         <h2 class="shelf-level-header h6 mb-0">
             @if (Model.IsEditing)
             {
-                <button type="submit" class="level-target @extraClass" name="level" value="@level">@title</button>
+                <button type="submit" class="level-target @extraClass" name="level" value="@level"><span class="shelf-level-label">@title</span></button>
             }
             else
             {
-                @title
+                <span class="shelf-level-label">@title</span>
             }
         </h2>
     }
@@ -118,8 +118,8 @@
     // Each variant is a tile with its picture and SKU, side by side and wrapping onto new lines,
     // like the shelf itself. Each tile is a label around a hidden checkbox, so tapping anywhere
     // on it selects it. While editing, any number can be selected for the actions above. While
-    // viewing, a selected tile widens to show its title, quantity, and other shelves, and the
-    // page's script keeps only one selected.
+    // viewing, a selected tile's title, quantity, and other shelves open in a strip below its
+    // row, and the page's script keeps only one selected.
     private async Task AppearanceList(List<ShelfAppearance> appearances)
     {
         <ul class="variant-tiles">
@@ -141,12 +141,17 @@
                             <input type="checkbox" class="visually-hidden" />
                             @{ TileFace(variant); }
                             <div class="variant-tile-details">
-                                <div class="variant-title">@variant.ProductTitle@(variant.VariantTitle == "Default Title" ? "" : $" - {variant.VariantTitle}")</div>
-                                @if (otherShelves.Count > 0)
-                                {
-                                    <div>Also on @string.Join(", ", otherShelves)</div>
-                                }
-                                <div class="variant-quantity">Quantity: <span class="variant-quantity-number">@variant.TotalQuantity</span></div>
+                                <div class="variant-tile-info">
+                                    <div class="variant-title">@variant.ProductTitle@(variant.VariantTitle == "Default Title" ? "" : $" - {variant.VariantTitle}")</div>
+                                    @if (otherShelves.Count > 0)
+                                    {
+                                        <div>Also on @string.Join(", ", otherShelves)</div>
+                                    }
+                                    <div class="variant-quantity">Quantity: <span class="variant-quantity-number">@variant.TotalQuantity</span></div>
+                                </div>
+                                @* A link inside the label opens without selecting the tile. It opens
+                                   in a new tab, so the shelf view stays open. *@
+                                <a href="@variant.VariantAdminUrl" target="_blank" rel="noopener">View in Shopify</a>
                             </div>
                         </label>
                     }
