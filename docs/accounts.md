@@ -86,7 +86,7 @@ handles PIN hashing.
      IDs replaced by new ones. Variants deleted since the save are skipped and listed.
 
   Everything reverts to its state at the save, including accounts deactivated since. Shelf
-  IDs, and so ID tags, are unchanged.
+  IDs are unchanged.
 
 Saving and loading require the app to be stopped. A save only loads into the store it came
 from. The save file holds PIN hashes and store data, so it must be kept private. Shopify

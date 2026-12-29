@@ -73,23 +73,18 @@ A change that would break a rule is refused.
 
 ## Shelf identity
 
-**Status: partly built:** IDs and Shelf entries.
+**Status: built.**
 
 - A shelf's ID is assigned by shelver and never changes while the shelf exists, including
   across a [load](../accounts.md#recovery).
 - Each shelf has a Shelf entry in the store. See [data.md](../data.md#shelves-in-shopify).
-- **ID tag:** applied once to the shelf and never moved. Shows a QR code of the ID and the ID's
-  number. Scanning it opens the shelf's [view](shelf-view.md), which says when the shelf has
-  been deleted.
-- Printing tags is left to the organization.
-- **Name label:** shows the shelf's name, and changes only when the shelf is renamed.
 
 ## Shelf rules
 
 **Status: built.**
 
 - A shelf is created anywhere on a floor and can be moved anywhere on that floor. A move keeps
-  its ID, tag, last audit, and variants.
+  its ID, last audit, and variants.
 - **Name:** typed by an Administrator, at most 50 characters, unique across all buildings
   ignoring case, for example `B6`.
 - A shelf has a width and depth in decimal feet, 0.5–100 ft, and a front along one of its
