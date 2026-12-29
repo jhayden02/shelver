@@ -237,6 +237,84 @@ public class ShelfEditorTests
         Assert.Equal((0, ""), (onDeletedOnly.Shelves.Count, onDeletedOnly.LocationText));
     }
 
+    [Fact]
+    public async Task GetDeleteBuilding_ShowsShelfAndVariantCounts()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+        await SaveShelfAsync(factory, "C1", 1000, 1000, await factory.Store.CreateShelfAsync(new ShelfEntry { Name = "C1", LevelCount = 5 }));
+        List<Shelf> shelves = await LoadShelvesAsync(factory);
+        await PlaceVariantAsync(factory, factory.Store.AddVariant("Hammer"), shelves);
+        await PlaceVariantAsync(factory, factory.Store.AddVariant("Wrench"), new List<Shelf> { shelves[0] });
+        factory.Store.AddVariant("Saw");
+        await factory.Services.GetRequiredService<VariantCatalog>().ReloadAsync();
+
+        string page = await client.GetStringAsync($"/Buildings/Delete/{buildingId}");
+
+        Assert.Contains("doors, and 2 shelves.", page);
+        Assert.Contains("It takes 2 variants off those shelves.", page);
+    }
+
+    [Fact]
+    public async Task PostDeleteBuilding_NameMatchesIgnoringCase_DeletesEverythingInItAndTakesVariantsOff()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await SaveWallAsync(factory, 3000, 0, 3000, 12192);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+        await SaveShelfAsync(factory, "C1", 10000, 1000, await factory.Store.CreateShelfAsync(new ShelfEntry { Name = "C1", LevelCount = 5 }));
+        string variantId = factory.Store.AddVariant("Hammer");
+        await PlaceVariantAsync(factory, variantId, await LoadShelvesAsync(factory));
+
+        HttpResponseMessage response = await PostDeleteBuildingAsync(client, buildingId, " warehouse ");
+
+        Assert.Equal("/Buildings", response.RequestMessage?.RequestUri?.AbsolutePath);
+        using IServiceScope scope = factory.Services.CreateScope();
+        ShelverDbContext database = scope.ServiceProvider.GetRequiredService<ShelverDbContext>();
+        Assert.Equal((0, 0, 0, 0), (await database.Buildings.CountAsync(), await database.Floors.CountAsync(), await database.Walls.CountAsync(), await database.Shelves.CountAsync()));
+        Assert.Empty(factory.Store.GetShelfEntries());
+        StoreVariant variant = Assert.Single(await factory.Store.GetVariantsAsync(new List<string> { variantId }));
+        Assert.Equal((0, ""), (variant.Shelves.Count, variant.LocationText));
+    }
+
+    [Fact]
+    public async Task PostDeleteBuilding_NameDoesNotMatch_KeepsEverything()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+
+        HttpResponseMessage response = await PostDeleteBuildingAsync(client, buildingId, "Warehous");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("The name typed does not match", await response.Content.ReadAsStringAsync());
+        Assert.Single(await LoadShelvesAsync(factory));
+        Assert.Single(factory.Store.GetShelfEntries());
+    }
+
+    [Fact]
+    public async Task PostDeleteBuilding_StoreRefuses_KeepsBuildingAndDeletingAgainFinishes()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        (HttpClient client, int buildingId) = await CreateBuildingAsync(factory);
+        await PostAddShelfAsync(client, buildingId, "B6", "4", "2", "5");
+        factory.Store.RefuseShelfChangesWith = "Shopify is down.";
+
+        HttpResponseMessage refused = await PostDeleteBuildingAsync(client, buildingId, "Warehouse");
+
+        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+        Assert.Contains("Shelf B6 was not deleted, because the store did not delete its entry. Shopify is down. 0 of 1 shelves were deleted, and the building was kept.", await refused.Content.ReadAsStringAsync());
+        Assert.Single(await LoadShelvesAsync(factory));
+
+        factory.Store.RefuseShelfChangesWith = null;
+        await PostDeleteBuildingAsync(client, buildingId, "Warehouse");
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        Assert.Empty(scope.ServiceProvider.GetRequiredService<ShelverDbContext>().Buildings);
+        Assert.Empty(factory.Store.GetShelfEntries());
+    }
+
     // This puts the variant on the shelves through the writer, so its printable location is
     // written too.
     private static async Task PlaceVariantAsync(ShelverWebApplicationFactory factory, string variantId, List<Shelf> shelves)
@@ -260,6 +338,11 @@ public class ShelfEditorTests
     private static async Task<HttpResponseMessage> PostEditorAsync(HttpClient client, int buildingId, string action, Dictionary<string, string> fields)
     {
         return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor=1", $"/Buildings/{action}/{buildingId}?floor=1", fields);
+    }
+
+    private static async Task<HttpResponseMessage> PostDeleteBuildingAsync(HttpClient client, int buildingId, string typedName)
+    {
+        return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Delete/{buildingId}", $"/Buildings/Delete/{buildingId}", new Dictionary<string, string> { ["TypedName"] = typedName });
     }
 
     private static async Task<HttpResponseMessage> PostAddShelfAsync(HttpClient client, int buildingId, string name, string widthFeet, string depthFeet, string levelCount)

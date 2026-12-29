@@ -121,6 +121,36 @@ public class BuildingsPageTests
     }
 
     [Fact]
+    public async Task PostRename_ValidName_SavesTrimmedNameAndReturnsToSameFloor()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator, new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await PostCreateAsync(client, "Warehouse", "2", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+
+        HttpResponseMessage response = await PostRenameAsync(client, building.Id, 2, "  Annex  ");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal($"/Buildings/Edit/{building.Id}?floor=2", response.Headers.Location?.OriginalString);
+        Assert.Equal("Annex", (await LoadOnlyBuildingAsync(factory)).Name);
+    }
+
+    [Fact]
+    public async Task PostRename_BlankName_ShowsErrorAndKeepsName()
+    {
+        using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
+        HttpClient client = await factory.CreateSignedInClientAsync(Roles.Administrator);
+        await PostCreateAsync(client, "Warehouse", "1", "65.5", "40");
+        Building building = await LoadOnlyBuildingAsync(factory);
+
+        HttpResponseMessage response = await PostRenameAsync(client, building.Id, 1, " ");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("The Name field is required.", await response.Content.ReadAsStringAsync());
+        Assert.Equal("Warehouse", (await LoadOnlyBuildingAsync(factory)).Name);
+    }
+
+    [Fact]
     public async Task PostAddWall_AddsHorizontalWallAcrossMiddleHalfOfFloor()
     {
         using ShelverWebApplicationFactory factory = new ShelverWebApplicationFactory();
@@ -391,5 +421,13 @@ public class BuildingsPageTests
             ["FloorForm.HeightFeet"] = heightFeet
         };
         return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor={floorNumber}", $"/Buildings/EditFloor/{buildingId}?floor={floorNumber}", fields);
+    }
+
+    // The field carries the RenameForm prefix because the editor page names it through its
+    // RenameForm property.
+    private static async Task<HttpResponseMessage> PostRenameAsync(HttpClient client, int buildingId, int floorNumber, string name)
+    {
+        Dictionary<string, string> fields = new Dictionary<string, string> { ["RenameForm.Name"] = name };
+        return await ShelverWebApplicationFactory.PostFormAsync(client, $"/Buildings/Edit/{buildingId}?floor={floorNumber}", $"/Buildings/Rename/{buildingId}?floor={floorNumber}", fields);
     }
 }

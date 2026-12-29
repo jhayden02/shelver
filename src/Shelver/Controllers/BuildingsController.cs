@@ -33,12 +33,14 @@ public class BuildingsController : Controller
     private readonly ShelverDbContext _database;
     private readonly IStore _store;
     private readonly VariantShelfWriter _writer;
+    private readonly VariantCatalog _catalog;
 
-    public BuildingsController(ShelverDbContext database, IStore store, VariantShelfWriter writer)
+    public BuildingsController(ShelverDbContext database, IStore store, VariantShelfWriter writer, VariantCatalog catalog)
     {
         _database = database;
         _store = store;
         _writer = writer;
+        _catalog = catalog;
     }
 
     public async Task<IActionResult> Index()
@@ -83,6 +85,76 @@ public class BuildingsController : Controller
         }
         editor.FloorForm = EditFloorViewModel.FromFloor(editor.Floor);
         return View(editor);
+    }
+
+    // A refused name shows the editor again with the name as typed.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Rename(int id, int floor, RenameBuildingViewModel renameForm)
+    {
+        BuildingEditorViewModel? editor = await LoadEditorAsync(id, floor);
+        if (editor == null)
+        {
+            return NotFound();
+        }
+        if (!ModelState.IsValid)
+        {
+            editor.FloorForm = EditFloorViewModel.FromFloor(editor.Floor);
+            editor.RenameForm = renameForm;
+            return View(nameof(Edit), editor);
+        }
+        editor.Building.Name = renameForm.Name.Trim();
+        await _database.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Edit), new { id, floor });
+    }
+
+    public async Task<IActionResult> Delete(int id)
+    {
+        DeleteBuildingViewModel? confirmation = await LoadDeleteConfirmationAsync(id);
+        if (confirmation == null)
+        {
+            return NotFound();
+        }
+        return View(confirmation);
+    }
+
+    // The building is deleted only when the typed name matches its name, ignoring case and
+    // surrounding spaces. Its shelves are deleted one at a time by the shelf rules. The first
+    // failure stops the rest and keeps the building, so deleting again finishes the job. Its
+    // floors, walls, and doors are deleted with it.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, string? typedName)
+    {
+        Building? building = await _database.Buildings
+            .Include((Building candidate) => candidate.Floors)
+            .ThenInclude((Floor floor) => floor.Shelves)
+            .SingleOrDefaultAsync((Building candidate) => candidate.Id == id);
+        if (building == null)
+        {
+            return NotFound();
+        }
+        if (!string.Equals((typedName ?? "").Trim(), building.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return await ShowDeleteProblemAsync(id, typedName, "The name typed does not match the building's name.");
+        }
+
+        List<Shelf> shelves = building.Floors.SelectMany((Floor floor) => floor.Shelves).ToList();
+        int deletedCount = 0;
+        foreach (Shelf shelf in shelves)
+        {
+            string? problem = await DeleteShelfEverywhereAsync(shelf);
+            if (problem != null)
+            {
+                return await ShowDeleteProblemAsync(id, typedName, $"Shelf {shelf.Name} was not deleted, because {problem} {deletedCount} of {shelves.Count} shelves were deleted, and the building was kept. Delete it again to finish.");
+            }
+            deletedCount++;
+        }
+        _database.Buildings.Remove(building);
+        await _database.SaveChangesAsync();
+
+        return RedirectToAction(nameof(Index));
     }
 
     // The form's fields are named FloorForm.WidthFeet and so on because the editor page binds
@@ -369,9 +441,6 @@ public class BuildingsController : Controller
         return NoContent();
     }
 
-    // The shelf is taken off every variant first, which also rewrites their printable
-    // locations, then its store entry and row are deleted. A failure leaves the shelf in place,
-    // and deleting again finishes the job.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteShelf(int id, int floor, int shelfId)
@@ -382,10 +451,24 @@ public class BuildingsController : Controller
         {
             return NotFound();
         }
+        string? problem = await DeleteShelfEverywhereAsync(shelf);
+        if (problem != null)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was not deleted, because {problem} Delete it again to retry.");
+        }
+        return NoContent();
+    }
+
+    // The shelf is taken off every variant first, which also rewrites their printable
+    // locations, then its store entry and row are deleted. This returns null, or a phrase
+    // saying why the shelf was not deleted. A failure leaves the shelf in place, and deleting
+    // again finishes the job.
+    private async Task<string?> DeleteShelfEverywhereAsync(Shelf shelf)
+    {
         string? removeProblem = await ChangeVariantsOnShelfAsync(shelf, (StoreVariant variant) => variant.Shelves.Where((ShelfPlacement placement) => placement.ShelfId != shelf.StoreEntryId).ToList());
         if (removeProblem != null)
         {
-            return StatusCode(StatusCodes.Status502BadGateway, $"The shelf was not deleted, because {removeProblem} Delete it again to retry.");
+            return removeProblem;
         }
         try
         {
@@ -393,12 +476,11 @@ public class BuildingsController : Controller
         }
         catch (Exception exception) when (StoreFailure.Is(exception))
         {
-            return StoreRefused(exception);
+            return $"the store did not delete its entry. {exception.Message}";
         }
         _database.Shelves.Remove(shelf);
         await _database.SaveChangesAsync();
-
-        return NoContent();
+        return null;
     }
 
     // This applies the change to every variant on the shelf and returns null, or a phrase
@@ -461,6 +543,44 @@ public class BuildingsController : Controller
         return NoContent();
     }
 
+    // The variant count comes from the copy of the catalog, and is null when it cannot be read.
+    // This returns null when the building does not exist.
+    private async Task<DeleteBuildingViewModel?> LoadDeleteConfirmationAsync(int id)
+    {
+        Building? building = await _database.Buildings
+            .Include((Building candidate) => candidate.Floors)
+            .ThenInclude((Floor floor) => floor.Shelves)
+            .SingleOrDefaultAsync((Building candidate) => candidate.Id == id);
+        if (building == null)
+        {
+            return null;
+        }
+        HashSet<string> entryIds = building.Floors.SelectMany((Floor floor) => floor.Shelves).Select((Shelf shelf) => shelf.StoreEntryId).ToHashSet();
+        int? variantCount = null;
+        try
+        {
+            List<StoreVariant> variants = await _catalog.SearchAsync("");
+            variantCount = variants.Count((StoreVariant variant) => variant.Shelves.Any((ShelfPlacement placement) => entryIds.Contains(placement.ShelfId)));
+        }
+        catch (Exception exception) when (StoreFailure.Is(exception))
+        {
+            // The page then says the variants could not be counted.
+        }
+        return new DeleteBuildingViewModel { BuildingId = building.Id, BuildingName = building.Name, ShelfCount = entryIds.Count, VariantCount = variantCount };
+    }
+
+    private async Task<IActionResult> ShowDeleteProblemAsync(int id, string? typedName, string problem)
+    {
+        DeleteBuildingViewModel? confirmation = await LoadDeleteConfirmationAsync(id);
+        if (confirmation == null)
+        {
+            return NotFound();
+        }
+        confirmation.TypedName = typedName ?? "";
+        confirmation.Problem = problem;
+        return View(nameof(Delete), confirmation);
+    }
+
     // This returns null when the building or the floor does not exist, which every action
     // answers with Not Found.
     private async Task<BuildingEditorViewModel?> LoadEditorAsync(int id, int floorNumber)
@@ -477,6 +597,6 @@ public class BuildingsController : Controller
         {
             return null;
         }
-        return new BuildingEditorViewModel { Building = building, Floor = selectedFloor };
+        return new BuildingEditorViewModel { Building = building, Floor = selectedFloor, RenameForm = new RenameBuildingViewModel { Name = building.Name } };
     }
 }

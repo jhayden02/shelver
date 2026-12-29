@@ -37,11 +37,13 @@ Everything here except the number of floors can be changed later.
 **Status: built.**
 
 Edits one floor at a time, scaled to fit the screen, with floor links when there is more than
-one floor. Its controls are in two boxes:
+one floor. Its controls are in three boxes:
 
-1. **Size:** the floor's width and height, saved only by "Save floor" in its own box at the
+1. **Building:** the building's name with Rename, which saves it at once, and "Delete
+   building", which opens the [confirmation](#deleting-a-building).
+2. **Size:** the floor's width and height, saved only by "Save floor" in its own box at the
    bottom, so a mistake can be dropped by leaving the page.
-2. **Structures:** "Add wall", "Add door", "Add shelf", a Single/Double switch, and Delete.
+3. **Structures:** "Add wall", "Add door", "Add shelf", a Single/Double switch, and Delete.
    Each is greyed out unless it applies to what is selected. Every change except a shelf's
    fields is saved as it is made, keeping the panel's scroll position.
    - Walls are horizontal or vertical segments. "Add wall" drops one across the middle of the
@@ -101,8 +103,11 @@ A change that would break a rule is refused.
 
 ## Deleting a building
 
-**Status: planned.**
+**Status: built.**
 
-- Deleting a building deletes its shelves, following the [shelf rules](#shelf-rules).
 - The confirmation shows how many shelves and variants are affected, and requires typing the
-  building's name.
+  building's name, ignoring case.
+- Deleting a building deletes its shelves one at a time, following the
+  [shelf rules](#shelf-rules), then the building with its floors, walls, and doors.
+- If a shelf is not deleted, the rest are not tried and the building is kept. The confirmation
+  says why and how many shelves were deleted, and deleting again finishes the job.

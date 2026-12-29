@@ -20,11 +20,12 @@
 
 namespace Shelver.Models;
 
-// The editor shows one building with one of its floors selected. The form is kept separate
-// from the floor so a rejected post can show the values that were typed, not the saved ones.
+// The editor shows one building with one of its floors selected. The forms are kept separate
+// from the building so a rejected post can show the values that were typed, not the saved ones.
 public class BuildingEditorViewModel
 {
     public Building Building { get; set; } = new Building();
     public Floor Floor { get; set; } = new Floor();
     public EditFloorViewModel FloorForm { get; set; } = new EditFloorViewModel();
+    public RenameBuildingViewModel RenameForm { get; set; } = new RenameBuildingViewModel();
 }

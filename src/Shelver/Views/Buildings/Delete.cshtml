@@ -1,0 +1,33 @@
+@model DeleteBuildingViewModel
+@{
+    ViewData["Title"] = "Delete " + Model.BuildingName;
+}
+
+<div class="page-narrow">
+    <h1 class="building-title">Delete @Model.BuildingName</h1>
+
+    <p>
+        This deletes the building's floors, walls, doors, and @Model.ShelfCount @(Model.ShelfCount == 1 ? "shelf" : "shelves").
+        @if (Model.VariantCount == null)
+        {
+            <text>The variants on its shelves could not be counted.</text>
+        }
+        else
+        {
+            <text>It takes @Model.VariantCount @(Model.VariantCount == 1 ? "variant" : "variants") off those shelves.</text>
+        }
+    </p>
+
+    <form asp-action="Delete" asp-route-id="@Model.BuildingId" method="post">
+        @if (Model.Problem != null)
+        {
+            <div class="text-danger mb-3" role="alert">@Model.Problem</div>
+        }
+        <div class="mb-3">
+            <label for="typed-name" class="form-label">Type the building's name to confirm</label>
+            <input id="typed-name" name="TypedName" class="form-control" value="@Model.TypedName" autocomplete="off" required />
+        </div>
+        <button type="submit" class="btn btn-danger">Delete</button>
+        <a asp-action="Edit" asp-route-id="@Model.BuildingId" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>

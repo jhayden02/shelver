@@ -6,6 +6,19 @@
 <div class="row editor-layout" data-keep-scroll="editor-layout">
     <div class="col-md-4 editor-panel" data-keep-scroll="editor-panel">
         <div class="group-box">
+            <h2 class="h5">Building</h2>
+            <form asp-action="Rename" asp-route-id="@Model.Building.Id" asp-route-floor="@Model.Floor.Number" method="post">
+                <label asp-for="RenameForm.Name" class="form-label"></label>
+                <div class="d-flex gap-2">
+                    <input asp-for="RenameForm.Name" class="form-control" />
+                    <button type="submit" class="btn btn-outline-primary">Rename</button>
+                </div>
+                <span asp-validation-for="RenameForm.Name" class="text-danger"></span>
+            </form>
+            <a class="btn btn-outline-danger mt-3" asp-action="Delete" asp-route-id="@Model.Building.Id">Delete building</a>
+        </div>
+
+        <div class="group-box mt-3">
             <h2 class="h5">Size</h2>
             @* The floor's size is saved only by the Save button at the bottom, so a mistake can be
                dropped by leaving the page. *@
